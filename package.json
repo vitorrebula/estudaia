@@ -1,0 +1,16 @@
+{
+  "name": "estudaia",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev": "npm run dev -w backend & npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "test": "npm test -w backend && npm test -w frontend",
+    "test:e2e": "npm run e2e -w frontend",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "eval": "node --env-file=backend/.env eval/run-eval.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
