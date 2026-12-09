@@ -3,8 +3,16 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const IMG = '../docs/img';
 
+// Captura de página inteira com a rolagem no topo (o cabeçalho fixo não aparece no meio da imagem)
+// e depois das animações curtas (virada do cartão, troca de aba).
+async function capture(page, path, fullPage) {
+  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(600);
+  await page.screenshot({ path, fullPage });
+}
+
 test('CTI25: texto de exemplo → resumo, flashcards e quiz com Gemini real', async ({ page }, info) => {
-  const shot = (n) => page.screenshot({ path: `${IMG}/${info.project.name}-${n}.png`, fullPage: n !== 'carregando' });
+  const shot = (n) => capture(page, `${IMG}/${info.project.name}-${n}.png`, n !== 'carregando');
   const apiCalls = [];
   page.on('request', (r) => apiCalls.push(r.url()));
 
@@ -65,7 +73,7 @@ test('CTI25: PDF com texto e PDF digitalizado no ambiente hospedado', async ({ p
   await page.getByLabel('Arquivo PDF').setInputFiles({ name: 'digitalizado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await scan.save()) });
   await page.getByRole('button', { name: /gerar material/i }).click();
   await expect(page.getByRole('alert')).toContainText('OCR');
-  await page.screenshot({ path: `${IMG}/erro-pdf-digitalizado.png`, fullPage: true });
+  await capture(page, `${IMG}/erro-pdf-digitalizado.png`, true);
 });
 
 test('CTI02 em produção: o JavaScript servido não contém chave nem URL do Gemini', async ({ page, request }, info) => {
@@ -79,7 +87,7 @@ test('CTI02 em produção: o JavaScript servido não contém chave nem URL do Ge
 });
 
 test('SEM-IA em produção: gerador local, revisão espaçada, modo prova e histórico', async ({ page }, info) => {
-  const shot = (n) => page.screenshot({ path: `${IMG}/${info.project.name}-${n}.png`, fullPage: true });
+  const shot = (n) => capture(page, `${IMG}/${info.project.name}-${n}.png`, true);
   await page.goto('/');
   await page.getByLabel('Usar um texto de exemplo').selectOption('revolucao-industrial');
   await page.getByRole('radio', { name: /Sem IA/ }).check();

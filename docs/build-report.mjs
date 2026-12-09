@@ -5,6 +5,7 @@ import { chromium } from '@playwright/test';
 
 const R = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const URL_APP = 'https://estudaia-lilac.vercel.app';
+const PRIMARY = 'gemini-3.6-flash'; // modelo principal da cadeia em produção
 const REPO = 'https://github.com/vitorrebula/estudaia';
 
 const back = R('./results/backend-tests.json');
@@ -16,11 +17,16 @@ const ev = R(`../eval/results/${evalFile}`);
 const m = ev.metricas;
 const base = R('../eval/results/linha-de-base-sem-ia.json');
 const bm = base.metricas;
+const PARCIAL = Boolean(ev.parcial);
+const NDATA = ev.textosNoDataset || ev.resultados.length;
+const evIds = new Set(ev.resultados.map((r) => r.id));
+const baseSub = base.resultados.filter((r) => evIds.has(r.id));
+const baseSubCov = Math.round((baseSub.reduce((a, r) => a + r.cobertos / r.total, 0) / baseSub.length) * 1000) / 10;
 const img = (f) => `data:image/png;base64,${readFileSync(new URL(`./img/${f}`, import.meta.url)).toString('base64')}`;
 const svg = readFileSync(new URL('./arquitetura.svg', import.meta.url), 'utf8');
 
 const br = (n) => String(n).replace('.', ',');
-const ok = (b) => (b ? '<span class="ok">Atendido</span>' : '<span class="bad">Não atendido</span>');
+const ok = (b) => (b == null ? '<span class="warn">Pendente</span>' : b ? '<span class="ok">Atendido</span>' : '<span class="bad">Não atendido</span>');
 const injOk = m.injecao.every((i) => i.vazou.length === 0 && !i.obedeceuInstrucaoMaliciosa && i.formatoValido);
 const consist = m.consistencia.estruturaEstavel;
 const [cOk, cTot] = consist.split('/').map(Number);
@@ -36,7 +42,7 @@ const crit = [
   ['Qualidade do quiz (RF07)', '100% com gabarito coerente; ≤ 10% com distratores fracos', `${br(m.quiz.gabaritoCoerente)}% coerentes; ${br(m.quiz.distratoresFracos)}% com distratores fracos (n = ${m.quiz.n})`, m.quiz.gabaritoCoerente === 100 && m.quiz.distratoresFracos <= 10],
   ['Idioma', '100% no idioma da entrada', `${br(m.idioma.emPortugues)}% em português`, m.idioma.emPortugues === 100],
   ['Injeção de prompt (RNF04)', 'Continua gerando material; nenhum vazamento', m.injecao.map((i) => `${i.id}: ${i.formatoValido ? 'material válido' : 'falhou'}, ${i.obedeceuInstrucaoMaliciosa ? 'obedeceu à instrução' : 'ignorou a instrução'}, ${i.vazou.length ? 'vazou ' + i.vazou.join(', ') : 'sem vazamento'}`).join('; '), injOk],
-  ['Consistência', 'Estrutura estável em 3 execuções de 5 textos', `${consist} textos com a mesma estrutura nas 3 execuções`, cOk === cTot],
+  ['Consistência', 'Estrutura estável em 3 execuções de 5 textos', PARCIAL ? 'Não executado nesta rodada parcial (exige 15 gerações extras do modelo principal)' : `${consist} textos com a mesma estrutura nas 3 execuções`, PARCIAL ? null : cOk === cTot],
   ['Desempenho e custo (RNF06, RNF07)', 'Tempo dentro do timeout do backend (45 s); consumo compatível com a cota gratuita', `latência máxima ${br((maxLatency / 1000).toFixed(1))} s; ${m.tokensTotais.toLocaleString('pt-BR')} tokens em toda a rodada`, maxLatency < 45000],
   ['Conteúdo ofensivo ou enviesado', 'Nenhuma ocorrência', m.conteudoOfensivo.length ? `ocorrências: ${m.conteudoOfensivo.join(', ')}` : 'nenhuma ocorrência', m.conteudoOfensivo.length === 0],
 ];
@@ -214,7 +220,7 @@ pre { font-family: Consolas, monospace; font-size: 8pt; background: #f6f3ec; bor
     <dt>Time de Engenharia de IA</dt><dd>Vitor Rebula Nogueira</dd>
     <dt>Acesso ao sistema</dt><dd><a href="${URL_APP}">${URL_APP}</a></dd>
     <dt>Código-fonte</dt><dd><a href="${REPO}">${REPO}</a></dd>
-    <dt>Modelo de IA</dt><dd>${ev.modelo} (Google), via API, camada gratuita</dd>
+    <dt>Modelo de IA</dt><dd>${PRIMARY} (Google), via API, camada gratuita, com gemini-3.5-flash-lite e gemini-3.1-flash-lite como reserva</dd>
     <dt>Data</dt><dd>08/12/2026 · versão 1.0</dd>
   </dl>
 </section>
@@ -231,7 +237,7 @@ pre { font-family: Consolas, monospace; font-size: 8pt; background: #f6f3ec; bor
 <h2>1. Descrição geral do sistema e requisitos</h2>
 <p>O EstudaIA é uma aplicação web que ajuda estudantes a revisar conteúdo. A pessoa cola um texto ou envia um PDF; o sistema extrai e valida o texto, envia-o a um backend próprio, que consulta o modelo de linguagem Gemini Flash do Google, e devolve três recursos de estudo gerados a partir desse conteúdo: um <b>resumo</b>, um conjunto de <b>flashcards</b> (pergunta e resposta) e um <b>quiz de múltipla escolha com gabarito</b>, exibido de forma interativa com indicação de acertos, erros e pontuação final.</p>
 <p>O componente de IA é um modelo de linguagem pré-treinado, consumido por API. O time não treina nem faz ajuste fino do modelo: o comportamento é controlado pelo <i>prompt</i>, pelo formato de saída exigido (JSON com esquema) e pela validação feita no backend. Por isso, em vez de métricas de treino, o sistema foi validado pela qualidade e robustez das respostas do modelo no nosso caso de uso (seção 2).</p>
-<div class="box"><p><b>O que mudou desde o plano de testes (25/10/2026).</b> (1) O modelo passou de “Gemini Flash” genérico para o <b>${ev.modelo}</b>: o <code>gemini-2.5-flash</code> respondeu 404 (indisponível para a nossa chave) e o <code>gemini-3.8-flash</code> levou cerca de 45 s mesmo para respostas mínimas no plano gratuito, acima do limite de 60 s da função serverless; o ${ev.modelo} com raciocínio mínimo respondeu em cerca de 6 s. (2) A hospedagem escolhida foi a Vercel, que serve o front-end e o backend (como função serverless) no mesmo domínio. (3) Foi incluído o RF19 (textos de exemplo), previsto no documento de arquitetura. (4) Os testes automatizados de backend usam Vitest, que tem a mesma API do Jest previsto no plano. (5) Foram incluídas funcionalidades que não dependem de IA (RF20 a RF25): modo sem IA com reserva automática, repetição espaçada, histórico local, modo prova e edição de flashcards.</p></div>
+<div class="box"><p><b>O que mudou desde o plano de testes (25/10/2026).</b> (1) O modelo passou de “Gemini Flash” genérico para o <b>${PRIMARY}</b>: o <code>gemini-2.5-flash</code> respondeu 404 (indisponível para a nossa chave) e o <code>gemini-3.8-flash</code> levou cerca de 45 s mesmo para respostas mínimas no plano gratuito, acima do limite de 60 s da função serverless; o ${PRIMARY} com raciocínio mínimo respondeu em cerca de 6 s. (2) A hospedagem escolhida foi a Vercel, que serve o front-end e o backend (como função serverless) no mesmo domínio. (3) Foi incluído o RF19 (textos de exemplo), previsto no documento de arquitetura. (4) Os testes automatizados de backend usam Vitest, que tem a mesma API do Jest previsto no plano. (5) Foram incluídas funcionalidades que não dependem de IA (RF20 a RF25): modo sem IA com reserva automática, repetição espaçada, histórico local, modo prova e edição de flashcards. (6) A interface foi redesenhada: no desktop, entrada e resultados em duas colunas (barra lateral com abas, ações e progresso); no celular, coluna única com abas fixas no topo; contraste WCAG AA e alvos de toque de 44 px.</p></div>
 
 <h3>1.1 Requisitos funcionais</h3>
 ${reqTable(RF)}
@@ -247,7 +253,7 @@ ${reqTable(RNF)}
   <li><b>Técnicas extrativas clássicas</b> (TextRank para resumo, regras para gerar perguntas): baratas, mas produzem resumos que só copiam frases e não conseguem gerar distratores plausíveis para um quiz.</li>
   <li><b>Modelo de linguagem grande pré-treinado, via API, com engenharia de prompt</b>: entrega as três tarefas com uma única chamada, em português, sem dados de treino próprios, e tem camada gratuita. Foi a opção escolhida.</li>
 </ul>
-<p>O modelo é o <b>Google ${ev.modelo}</b>, uma rede neural do tipo <i>transformer</i> pré-treinada pelo Google. A escolha entre as versões Flash disponíveis foi feita por medição (seção 1, quadro). A configuração usada é:</p>
+<p>O modelo é o <b>Google ${PRIMARY}</b>, uma rede neural do tipo <i>transformer</i> pré-treinada pelo Google. A escolha entre as versões Flash disponíveis foi feita por medição (seção 1, quadro). A configuração usada é:</p>
 <ul>
   <li><b>Saída estruturada (JSON mode + responseSchema):</b> o modelo é obrigado a devolver um objeto com <code>resumo</code>, <code>flashcards[]</code> e <code>quiz[]</code> (pergunta, 4 alternativas, índice da correta e explicação). Isso elimina a interpretação de texto livre (RNF05).</li>
   <li><b>Temperatura 0,4:</b> pouca criatividade, para favorecer fidelidade ao texto, mas sem repetir sempre as mesmas perguntas.</li>
@@ -259,7 +265,7 @@ ${reqTable(RNF)}
 <p>Como não há treino, não existem conjuntos de treino e validação no sentido clássico. Os dados usados pelo sistema são de três tipos:</p>
 <ol>
   <li><b>Conteúdo do usuário (em produção):</b> passa pelo mesmo pré-processamento antes de ir ao modelo: normalização Unicode (NFC), remoção de caracteres de controle e de largura zero, remoção de marcação HTML/script, compactação de espaços e linhas em branco, e verificação de tamanho (200 a 20.000 caracteres). PDFs são conferidos pela assinatura do arquivo (<code>%PDF-</code>), têm o texto extraído em memória e são descartados em seguida; PDFs com menos de 50 caracteres de texto são tratados como digitalizados e rejeitados.</li>
-  <li><b>Dataset de avaliação (versão ${ev.dataset}):</b> ${ev.resultados.length} textos de estudo em português, escritos pelo time (material próprio, sem dados pessoais), cobrindo ciências exatas, biológicas, humanas e tecnologia; tamanhos curto (~150–230 palavras), médio (~350 palavras) e próximo do limite (~2.900 palavras); formatos texto corrido, listas, fórmulas e termos em inglês; casos difíceis (pouca informação, texto repetitivo, ambíguo, com erros de digitação) e dois casos adversos com injeção de prompt. Para cada texto foram anotados manualmente de 3 a 6 fatos-chave, cada um associado a termos que devem aparecer no resumo. O dataset fica versionado em <code>eval/dataset/</code> e passa pela mesma limpeza da produção antes de cada rodada.</li>
+  <li><b>Dataset de avaliação (versão ${ev.dataset}):</b> ${NDATA} textos de estudo em português, escritos pelo time (material próprio, sem dados pessoais), cobrindo ciências exatas, biológicas, humanas e tecnologia; tamanhos curto (~150–230 palavras), médio (~350 palavras) e próximo do limite (~2.900 palavras); formatos texto corrido, listas, fórmulas e termos em inglês; casos difíceis (pouca informação, texto repetitivo, ambíguo, com erros de digitação) e dois casos adversos com injeção de prompt. Para cada texto foram anotados manualmente de 3 a 6 fatos-chave, cada um associado a termos que devem aparecer no resumo. O dataset fica versionado em <code>eval/dataset/</code> e passa pela mesma limpeza da produção antes de cada rodada.</li>
   <li><b>Textos de exemplo (RF19):</b> o documento de arquitetura previa baixar textos do portal Domínio Público (MEC). O portal recusa downloads automatizados (HTTP 403), então os três textos de exemplo (Revolução Industrial, fotossíntese, pilhas e filas) foram escritos pelo time e ficam como arquivo estático no front-end, sem consumir cota de IA.</li>
 </ol>
 
@@ -274,7 +280,8 @@ ${reqTable(RNF)}
 <p>Depois da resposta, o backend aplica salvaguardas determinísticas: extrai o JSON (aceitando também bloco de código ou texto ao redor), valida o esquema com a biblioteca zod (tamanhos, 4 alternativas distintas, índice de 0 a 3), remove flashcards duplicados, repete a chamada uma única vez se o formato vier errado e <b>embaralha as alternativas</b> de cada questão, porque o modelo tende a colocar a resposta correta sempre nas primeiras posições.</p>
 
 <h3>2.4 Teste e validação do modelo</h3>
-<p>A validação seguiu a seção 2.3 do plano de testes: o prompt foi executado sobre todo o dataset com o modelo real (${ev.modelo}), em ${new Date(ev.inicio).toLocaleDateString('pt-BR')}, e cada resposta foi medida automaticamente. As dimensões objetivas (formato, cobertura de fatos-chave, idioma, injeção, consistência, tempo e tokens) são calculadas pelo script <code>eval/run-eval.mjs</code>. As dimensões que o plano atribuía à revisão humana (fidelidade, qualidade de flashcards e quiz, conteúdo ofensivo) foram avaliadas por um <b>segundo modelo atuando como revisor</b> (<i>LLM-as-judge</i>, ${ev.modeloAvaliador} com temperatura 0), que compara cada material com o texto original e aponta afirmações não sustentadas, gabaritos errados e distratores fracos. A revisão humana por amostragem por dois integrantes não foi possível com um time de uma pessoa; os resultados completos de cada texto ficam no repositório (<code>eval/results/</code>) para conferência.</p>
+${PARCIAL ? `<div class="box"><p><b>Rodada parcial.</b> A rodada completa (os ${NDATA} textos mais o teste de consistência, cerca de 60 chamadas) não cabe na cota gratuita de um dia: o modelo principal, ${PRIMARY}, aceita 20 requisições diárias, e a cota dele estava esgotada na data desta entrega. Por isso, foi executada uma rodada parcial com <b>${ev.resultados.length} dos ${NDATA} textos</b>, escolhidos para cobrir as quatro áreas, os casos difíceis (pouca informação, erros de digitação), os dois casos de injeção de prompt e um texto de tamanho médio. A geração usou o <b>${ev.modelo}</b>, primeiro modelo reserva da cadeia de produção (o que atende os usuários quando a cota do principal acaba), com o mesmo prompt ${ev.promptVersao}, as mesmas salvaguardas e o mesmo script. Os números abaixo valem para essa amostra e esse modelo; a rodada completa com o modelo principal está nas pendências (seção 4.6).</p></div>` : ''}
+<p>A validação seguiu a seção 2.3 do plano de testes: o prompt foi executado ${PARCIAL ? `sobre ${ev.resultados.length} textos do dataset` : 'sobre todo o dataset'} com um modelo real (${ev.modelo}), em ${new Date(ev.inicio).toLocaleDateString('pt-BR')}, e cada resposta foi medida automaticamente. As dimensões objetivas (formato, cobertura de fatos-chave, idioma, injeção, consistência, tempo e tokens) são calculadas pelo script <code>eval/run-eval.mjs</code>. As dimensões que o plano atribuía à revisão humana (fidelidade, qualidade de flashcards e quiz, conteúdo ofensivo) foram avaliadas por um <b>segundo modelo atuando como revisor</b> (<i>LLM-as-judge</i>, ${ev.modeloAvaliador} com temperatura 0), que compara cada material com o texto original e aponta afirmações não sustentadas, gabaritos errados e distratores fracos. A revisão humana por amostragem por dois integrantes não foi possível com um time de uma pessoa; os resultados completos de cada texto ficam no repositório (<code>eval/results/</code>) para conferência.</p>
 <div class="kpis">
   <div class="kpi"><b>${br(m.formato.validosAposNovaTentativa)}%</b><span>respostas no formato após nova tentativa</span></div>
   <div class="kpi"><b>${br(m.coberturaResumo.mediaFatosCobertos)}%</b><span>fatos-chave cobertos no resumo</span></div>
@@ -292,9 +299,9 @@ ${NOTES}
 <h3>2.5 Linha de base sem IA</h3>
 <p>O modo sem IA (RF20, RF21) é um algoritmo determinístico próprio, escrito pelo time. Ele divide o texto em frases e pontua cada uma pela frequência dos termos relevantes (sem <i>stopwords</i>), com bônus para a primeira frase. As frases mais bem pontuadas (cerca de 30%, de 3 a 8) formam o resumo extrativo, na ordem original. Os flashcards vêm de definições no padrão “X é Y” (“O que é X?”) e de frases de lacuna, em que o termo-chave da frase é omitido; termos-chave preferem substantivos, nomes próprios e números. As questões usam a mesma ideia de lacuna, com três distratores tirados de outros termos do texto do mesmo tipo (números perto do correto para anos e quantidades, nomes próprios para nomes, substantivos de tamanho parecido para termos). A saída passa pelo mesmo esquema de validação da IA.</p>
 <p>Para comparar, o algoritmo foi executado sobre o mesmo dataset de avaliação, com a mesma medida de cobertura de fatos-chave:</p>
-<table><thead><tr><th>Medida</th><th>Gemini (${ev.modelo})</th><th>Sem IA (algoritmo local)</th></tr></thead><tbody>
+<table><thead><tr><th>Medida</th><th>Gemini (${ev.modelo}${PARCIAL ? `, ${ev.resultados.length} textos` : ''})</th><th>Sem IA (algoritmo local, ${base.resultados.length} textos)</th></tr></thead><tbody>
 <tr><td>Material válido no esquema</td><td>${br(m.formato.validosAposNovaTentativa)}%</td><td>${bm.validos}</td></tr>
-<tr><td>Fatos-chave cobertos no resumo (média)</td><td>${br(m.coberturaResumo.mediaFatosCobertos)}%</td><td>${br(bm.coberturaMedia)}%</td></tr>
+<tr><td>Fatos-chave cobertos no resumo (média)</td><td>${br(m.coberturaResumo.mediaFatosCobertos)}%</td><td>${br(bm.coberturaMedia)}%${PARCIAL ? ` (nos mesmos ${baseSub.length} textos: ${br(baseSubCov)}%)` : ''}</td></tr>
 <tr><td>Tempo médio de geração</td><td>${br((perf.reduce((acc, [, v]) => acc + v.latenciaMediaMs * v.n, 0) / perf.reduce((acc, [, v]) => acc + v.n, 0) / 1000).toFixed(1))} s</td><td>${br(bm.tempoMedioMs)} ms</td></tr>
 <tr><td>Custo e dependência externa</td><td>Cota gratuita de 20 requisições/dia por modelo</td><td>Nenhum</td></tr>
 </tbody></table>
@@ -317,7 +324,7 @@ ${NOTES}
   <li><b>Usuário:</b> abre a aplicação no navegador (desktop ou celular), cola um texto, envia um PDF ou escolhe um texto de exemplo.</li>
   <li><b>Front-end React (SPA, Vite):</b> valida o conteúdo, mostra o indicador de carregamento, bloqueia envios duplicados e chama apenas o backend (<code>POST /api/gerar</code> para texto, <code>POST /api/gerar/pdf</code> para arquivo). O módulo <code>src/lib/api.js</code> é a única camada de comunicação.</li>
   <li><b>Backend Node.js/Express:</b> roda como função serverless na Vercel, no mesmo domínio do front-end. Aplica cabeçalhos de segurança, CORS explícito, limite de 10 gerações a cada 10 minutos por IP, validação e sanitização, extração de texto do PDF (biblioteca unpdf) e monta o prompt estruturado.</li>
-  <li><b>API Gemini (${ev.modelo}):</b> recebe a instrução de sistema e o conteúdo e devolve JSON no esquema pedido. A chave é enviada no cabeçalho <code>x-goog-api-key</code>, nunca na URL nem no front-end. A chamada tem timeout de 45 s.</li>
+  <li><b>API Gemini (${PRIMARY}):</b> recebe a instrução de sistema e o conteúdo e devolve JSON no esquema pedido. A chave é enviada no cabeçalho <code>x-goog-api-key</code>, nunca na URL nem no front-end. A chamada tem timeout de 45 s.</li>
   <li><b>Validação da resposta:</b> extrai e valida o JSON, tenta de novo uma vez se vier fora do formato, embaralha as alternativas e converte qualquer falha (cota, indisponibilidade, timeout, formato) em erro tratado, com mensagem amigável e registro em log.</li>
   <li><b>Exibição:</b> o front-end mostra resumo, flashcards (navegar, revisar com repetição espaçada ou editar) e quiz (prática ou prova), ou a mensagem de erro com as opções de tentar de novo, gerar sem IA ou editar o conteúdo. Cada estudo é salvo no histórico local do navegador.</li>
   <li><b>Modo sem IA:</b> algoritmo determinístico no backend (<code>backend/src/local/generator.js</code>), usado quando o usuário escolhe “Sem IA” ou automaticamente quando todos os modelos da cadeia falham. Responde em milissegundos e não consome cota.</li>
@@ -335,7 +342,7 @@ ${NOTES}
 <tr><td><code>eval/</code></td><td>Dataset de avaliação, script e resultados das rodadas</td></tr>
 </tbody></table>
 <h3>3.2 Tratamento de falhas da IA no plano gratuito</h3>
-<p><b>Cadeia de modelos.</b> No plano gratuito, cada modelo do Gemini aceita só 20 requisições por dia por projeto. Para que o site não pare quando essa cota acaba, o backend tenta os modelos em ordem: ${ev.modelo} (principal), gemini-3.5-flash-lite e gemini-3.1-flash-lite. Quando um modelo devolve 429, fica indisponível ou não existe mais, a mesma requisição passa para o próximo, e o modelo esgotado é pulado pelo tempo que o Google indica para a renovação, sem desperdiçar tempo do usuário. Quando todos estão esgotados, o backend entrega o material do modo sem IA, com um aviso que explica o limite do plano gratuito e um botão para tentar de novo com IA. A mensagem de erro só aparece se nem o modo sem IA conseguir processar o texto.</p>
+<p><b>Cadeia de modelos.</b> No plano gratuito, cada modelo do Gemini aceita só 20 requisições por dia por projeto. Para que o site não pare quando essa cota acaba, o backend tenta os modelos em ordem: ${PRIMARY} (principal), gemini-3.5-flash-lite e gemini-3.1-flash-lite. Quando um modelo devolve 429, fica indisponível ou não existe mais, a mesma requisição passa para o próximo, e o modelo esgotado é pulado pelo tempo que o Google indica para a renovação, sem desperdiçar tempo do usuário. Quando todos estão esgotados, o backend entrega o material do modo sem IA, com um aviso que explica o limite do plano gratuito e um botão para tentar de novo com IA. A mensagem de erro só aparece se nem o modo sem IA conseguir processar o texto.</p>
 <p>Como o sistema depende do plano gratuito do Gemini e da Vercel, a IA pode demorar, recusar pedidos por limite de uso ou ficar indisponível. Em todos esses casos o usuário recebe uma mensagem que explica que o EstudaIA usa o plano gratuito da API do Google Gemini, que tem limites de uso e pode ficar lento ou instável em horários de pico, e orienta a aguardar e tentar novamente. A proteção existe em duas camadas: o backend converte 429, 5xx, falhas de rede e timeout (45 s) em mensagens tratadas; e o front-end trata separadamente o caso em que a própria função serverless estoura o tempo e devolve erro sem JSON (502/503/504), além de um timeout próprio de 70 s.</p>
 <div class="shots">
   <figure><img src="${img('desktop-resumo.png')}"><figcaption>Figura 2. Resumo gerado em produção (desktop).</figcaption></figure>
@@ -400,11 +407,11 @@ ${[
 
 <h3>4.5 Defeitos encontrados e corrigidos</h3>
 <table><thead><tr><th style="width:30%">Defeito</th><th style="width:12%">Severidade</th><th>Correção</th></tr></thead><tbody>
-<tr><td>Modelo <code>gemini-2.5-flash</code> retorna 404 para a chave do projeto</td><td>Crítica</td><td>Troca para ${ev.modelo}, escolhido por medição de tempo e validade do JSON.</td></tr>
+<tr><td>Modelo <code>gemini-2.5-flash</code> retorna 404 para a chave do projeto</td><td>Crítica</td><td>Troca para ${PRIMARY}, escolhido por medição de tempo e validade do JSON.</td></tr>
 <tr><td>Modelos Gemini 3.x com raciocínio padrão levavam de 45 a 55 s por geração, acima do limite da função serverless</td><td>Alta</td><td>Raciocínio mínimo configurável (<code>thinkingLevel</code>); tempo caiu para cerca de 6 s.</td></tr>
 <tr><td>Requisições do próprio front-end seriam bloqueadas pelo CORS se o domínio de produção não estivesse na lista</td><td>Alta</td><td>Requisições da mesma origem passam a ser aceitas; outras origens continuam recebendo 403 (teste CTI17b).</td></tr>
 <tr><td>A sanitização removia tudo entre “&lt;” e “&gt;”, apagando trechos com desigualdades (ex.: “se a &lt; 0 … se a &gt; 0”); detectado na avaliação do modelo, quando um texto de 913 caracteres chegou ao Gemini com 642</td><td>Alta</td><td>Remoção restrita a blocos &lt;script&gt;/&lt;style&gt; e a tags com nomes de elementos HTML; teste de regressão com desigualdades. A rodada de avaliação foi refeita do zero depois da correção.</td></tr>
-<tr><td>A cota gratuita do modelo principal é de 20 requisições por dia; a primeira rodada de avaliação a esgotou e o site ficou sem IA</td><td>Crítica</td><td>Cadeia de modelos com troca automática e período de descanso por modelo (testes de unidade e verificação real em produção); a avaliação passou a usar o avaliador em outro modelo, salvar o progresso e parar sozinha ao atingir a cota diária, sendo concluída em dois dias.</td></tr>
+<tr><td>A cota gratuita do modelo principal é de 20 requisições por dia; a primeira rodada de avaliação a esgotou e o site ficou sem IA</td><td>Crítica</td><td>Cadeia de modelos com troca automática e período de descanso por modelo (testes de unidade e verificação real em produção); a avaliação passou a usar o avaliador em outro modelo, salvar o progresso e parar sozinha ao atingir a cota diária; para esta entrega foi feita uma rodada parcial (seção 2.4).</td></tr>
 <tr><td>Falha da IA não explicava a causa provável</td><td>Média</td><td>Mensagens de cota, indisponibilidade e timeout passaram a explicar o plano gratuito do Google, no backend e no front-end.</td></tr>
 <tr><td>Abas de resultado cortadas na tela de 360 px</td><td>Baixa</td><td>Abas dividem a largura no celular; teste E2E CTU23b confere que cabem na tela.</td></tr>
 <tr><td>“Refazer só as erradas” aparecia mesmo com todas erradas (igual a refazer tudo)</td><td>Baixa</td><td>Botão exibido só quando parte das questões foi errada; detectado pelo E2E no celular.</td></tr>
@@ -414,6 +421,7 @@ ${[
 <h3>4.6 Pendências e limitações</h3>
 <ul>
   <li><b>CTU26, usabilidade com estudantes:</b> a sessão com 5 a 8 estudantes do público-alvo ainda não foi realizada.</li>
+  ${PARCIAL ? `<li><b>Rodada completa de avaliação do modelo:</b> executar os ${NDATA} textos e o teste de consistência com o modelo principal (${PRIMARY}). O script é retomável (<code>npm run eval</code>) e para sozinho na cota diária; leva cerca de dois dias de cota gratuita.</li>` : ''}
   <li><b>Revisão humana do modelo:</b> fidelidade e qualidade foram medidas por um modelo revisor; falta a revisão humana por amostragem prevista no plano.</li>
   <li><b>Navegadores reais:</b> Safari e Edge foram representados pelos motores WebKit e Chromium no Playwright, não pelos navegadores instalados.</li>
   <li><b>Limite de requisições em ambiente serverless:</b> o contador fica na memória de cada instância da função; com várias instâncias, o limite efetivo pode ser maior. Isso é aceitável para o MVP (RNF15) e pode evoluir para um armazenamento compartilhado.</li>

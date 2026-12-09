@@ -1,7 +1,7 @@
 // Avaliação do modelo (Gemini Flash + prompt) sobre o dataset — seção 2.3 do Plano de Testes.
 // Uso: npm run eval  (precisa de GEMINI_API_KEY em backend/.env). Consome cota real: ~60 chamadas.
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
-import { TEXTOS, DATASET_VERSION } from './dataset/textos.mjs';
+import { TEXTOS as TODOS, DATASET_VERSION } from './dataset/textos.mjs';
 import { createGeminiClient } from '../backend/src/ai/gemini.js';
 import { parseModelOutput, validateStudyMaterial } from '../backend/src/ai/schema.js';
 import { sanitizeText } from '../backend/src/validation/input.js';
@@ -11,13 +11,17 @@ const KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 // avaliador em outro modelo: no plano gratuito cada modelo tem cota diária própria (20 req/dia)
 const JUDGE_MODEL = process.env.JUDGE_MODEL || 'gemini-3.1-flash-lite';
-const PROGRESS = 'eval/results/progresso.json';
+// Rodada parcial: EVAL_IDS=id1,id2 avalia só esses textos e pula o teste de consistência.
+const IDS = process.env.EVAL_IDS ? process.env.EVAL_IDS.split(',').map((x) => x.trim()) : null;
+const PARCIAL = Boolean(IDS);
+const TEXTOS = IDS ? TODOS.filter((t) => IDS.includes(t.id)) : TODOS;
+const PROGRESS = PARCIAL ? `eval/results/progresso-parcial-${MODEL}.json` : 'eval/results/progresso.json';
 mkdirSync('eval/results', { recursive: true });
 const progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf8')) : { inicio: new Date().toISOString(), resultados: {}, consistencia: {} };
 const saveProgress = () => writeFileSync(PROGRESS, JSON.stringify(progress, null, 2));
 class DailyQuotaError extends Error {}
 const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS || 8000); // respeita ~10 req/min da camada gratuita
-const CONSISTENCY_IDS = ['exatas-03', 'bio-02', 'hum-01', 'tec-01', 'tec-02'];
+const CONSISTENCY_IDS = PARCIAL ? [] : ['exatas-03', 'bio-02', 'hum-01', 'tec-01', 'tec-02'];
 if (!KEY) { console.error('Defina GEMINI_API_KEY em backend/.env'); process.exit(1); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -224,8 +228,8 @@ const metricas = {
   tokensTotais: results.flatMap((r) => r.tentativas).reduce((s, a) => s + (a.usage?.totalTokens || 0), 0),
 };
 
-const rodada = { dataset: DATASET_VERSION, promptVersao: PROMPT_VERSION, modelo: MODEL, modeloAvaliador: JUDGE_MODEL, inicio: startedAt.toISOString(), fim: new Date().toISOString(), metricas, resultados: results };
-const file = `eval/results/rodada-${startedAt.toISOString().slice(0, 10)}-prompt-${PROMPT_VERSION}.json`;
+const rodada = { parcial: PARCIAL, textosNoDataset: TODOS.length, dataset: DATASET_VERSION, promptVersao: PROMPT_VERSION, modelo: MODEL, modeloAvaliador: JUDGE_MODEL, inicio: startedAt.toISOString(), fim: new Date().toISOString(), metricas, resultados: results };
+const file = `eval/results/rodada-${startedAt.toISOString().slice(0, 10)}-prompt-${PROMPT_VERSION}${PARCIAL ? `-parcial-${MODEL}` : ''}.json`;
 writeFileSync(file, JSON.stringify(rodada, null, 2));
 console.log('\n' + JSON.stringify(metricas, (k, v) => (k === 'detalhe' ? undefined : v), 2));
 console.log(`\nResultados completos em ${file}`);
