@@ -9,6 +9,7 @@ import { logger as defaultLogger } from './logger.js';
 import { validateText } from './validation/input.js';
 import { extractPdfText } from './pdf/extract.js';
 import { createGeminiClient } from './ai/gemini.js';
+import { createFallbackClient } from './ai/fallback.js';
 import { createStudyService } from './services/studyService.js';
 
 // Mesma origem (front e API servidos pelo mesmo domínio, como na Vercel) não é requisição cross-origin.
@@ -25,7 +26,12 @@ function isSameOrigin(origin, req) {
 export function createApp({ config = loadConfig(), aiClient, logger = defaultLogger, limits = LIMITS } = {}) {
   const ai =
     aiClient ||
-    createGeminiClient({ apiKey: config.geminiApiKey, model: config.geminiModel, timeoutMs: config.aiTimeoutMs, thinkingLevel: config.thinkingLevel });
+    createFallbackClient(
+      [config.geminiModel, ...config.geminiFallbackModels].map((model) =>
+        createGeminiClient({ apiKey: config.geminiApiKey, model, timeoutMs: config.aiTimeoutMs, thinkingLevel: config.thinkingLevel }),
+      ),
+      { logger },
+    );
   const service = createStudyService({ aiClient: ai, logger });
   const app = express();
 

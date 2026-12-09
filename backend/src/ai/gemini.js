@@ -4,6 +4,18 @@ import { geminiResponseSchema } from './schema.js';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+// Lê o tempo sugerido pelo Google para tentar de novo (ex.: "24080s" quando a cota diária acabou).
+async function retryDelaySeconds(res) {
+  try {
+    const body = await res.json();
+    const info = (body?.error?.details || []).find((d) => d.retryDelay);
+    const n = Number.parseFloat(String(info?.retryDelay || '').replace('s', ''));
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 // Cliente mínimo da API REST do Gemini. A chave só é usada aqui, no servidor (RNF01, RF04).
 export function createGeminiClient({ apiKey, model, timeoutMs = 45000, thinkingLevel = 'minimal', fetchImpl = fetch }) {
   return {
@@ -39,8 +51,16 @@ export function createGeminiClient({ apiKey, model, timeoutMs = 45000, thinkingL
         clearTimeout(timer);
       }
 
-      if (res.status === 429) throw Errors.aiQuota();
-      if (!res.ok) throw Errors.aiUnavailable(`HTTP ${res.status} do Gemini`);
+      if (res.status === 429) {
+        const err = Errors.aiQuota();
+        err.retryAfterSec = await retryDelaySeconds(res);
+        throw err;
+      }
+      if (!res.ok) {
+        const err = Errors.aiUnavailable(`HTTP ${res.status} do Gemini (${model})`);
+        err.httpStatus = res.status;
+        throw err;
+      }
 
       let payload;
       try {

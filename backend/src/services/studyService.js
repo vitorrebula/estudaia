@@ -15,6 +15,7 @@ export function createStudyService({ aiClient, logger, maxAttempts = 2 }) {
         logger.info('ia_ok', {
           requestId,
           attempt,
+          modelo: result.model,
           latencyMs: result.latencyMs,
           totalTokens: result.usage?.totalTokens,
           chars: text.length,

@@ -17,6 +17,11 @@ export function loadConfig(env = process.env) {
   return {
     geminiApiKey: env.GEMINI_API_KEY || '',
     geminiModel: env.GEMINI_MODEL || 'gemini-3.6-flash',
+    // modelos de reserva, usados quando o principal esgota a cota gratuita ou fica indisponível
+    geminiFallbackModels: (env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     thinkingLevel: env.GEMINI_THINKING_LEVEL || 'minimal',
     aiTimeoutMs: int(env.AI_TIMEOUT_MS, 45000),
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173')
