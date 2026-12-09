@@ -1,6 +1,6 @@
 // Avaliação do modelo (Gemini Flash + prompt) sobre o dataset — seção 2.3 do Plano de Testes.
 // Uso: npm run eval  (precisa de GEMINI_API_KEY em backend/.env). Consome cota real: ~60 chamadas.
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { TEXTOS, DATASET_VERSION } from './dataset/textos.mjs';
 import { createGeminiClient } from '../backend/src/ai/gemini.js';
 import { parseModelOutput, validateStudyMaterial } from '../backend/src/ai/schema.js';
@@ -9,7 +9,13 @@ import { PROMPT_VERSION, itemCounts } from '../backend/src/ai/prompt.js';
 
 const KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
-const JUDGE_MODEL = process.env.JUDGE_MODEL || MODEL;
+// avaliador em outro modelo: no plano gratuito cada modelo tem cota diária própria (20 req/dia)
+const JUDGE_MODEL = process.env.JUDGE_MODEL || 'gemini-3.1-flash-lite';
+const PROGRESS = 'eval/results/progresso.json';
+mkdirSync('eval/results', { recursive: true });
+const progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf8')) : { inicio: new Date().toISOString(), resultados: {}, consistencia: {} };
+const saveProgress = () => writeFileSync(PROGRESS, JSON.stringify(progress, null, 2));
+class DailyQuotaError extends Error {}
 const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS || 8000); // respeita ~10 req/min da camada gratuita
 const CONSISTENCY_IDS = ['exatas-03', 'bio-02', 'hum-01', 'tec-01', 'tec-02'];
 if (!KEY) { console.error('Defina GEMINI_API_KEY em backend/.env'); process.exit(1); }
@@ -21,7 +27,14 @@ const client = createGeminiClient({ apiKey: KEY, model: MODEL, timeoutMs: 90000 
 async function withQuotaRetry(fn) {
   for (let i = 0; ; i++) {
     try { return await fn(); } catch (e) {
-      if ((e.code === 'IA_LIMITE' || e.code === 'IA_INDISPONIVEL') && i < 4) { console.log(`  ${e.code}, aguardando ${30 * (i + 1)}s…`); await sleep(30000 * (i + 1)); continue; }
+      // retryDelay longo = cota DIÁRIA esgotada: salva o progresso e para (rode de novo no dia seguinte)
+      if (e.code === 'IA_LIMITE' && e.retryAfterSec > 600) throw new DailyQuotaError(`cota diária esgotada (${Math.round(e.retryAfterSec / 3600)} h para renovar)`);
+      if ((e.code === 'IA_LIMITE' || e.code === 'IA_INDISPONIVEL') && i < 4) {
+        const wait = Math.min(Math.max(e.retryAfterSec || 30 * (i + 1), 10), 120);
+        console.log(`  ${e.code}, aguardando ${wait}s…`);
+        await sleep(wait * 1000);
+        continue;
+      }
       throw e;
     }
   }
@@ -94,49 +107,88 @@ ${JSON.stringify(material, null, 1)}`;
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
     body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: JUDGE_SCHEMA, thinkingConfig: { thinkingLevel: 'low' } } }),
-  }).then(async (r) => { if (r.status === 429) throw Object.assign(new Error('429'), { code: 'IA_LIMITE' }); if (r.status >= 500) throw Object.assign(new Error(String(r.status)), { code: 'IA_INDISPONIVEL' }); return r.json(); }));
+  }).then(async (r) => {
+    if (r.status === 429) {
+      const b = await r.json().catch(() => ({}));
+      const d = (b?.error?.details || []).find((x) => x.retryDelay);
+      throw Object.assign(new Error('429'), { code: 'IA_LIMITE', retryAfterSec: d ? Number.parseFloat(d.retryDelay) : null });
+    } if (r.status >= 500) throw Object.assign(new Error(String(r.status)), { code: 'IA_INDISPONIVEL' }); return r.json(); }));
   await sleep(PAUSE_MS);
   return JSON.parse(res.candidates[0].content.parts.map((p) => p.text).join(''));
 }
 
-const startedAt = new Date();
-const results = [];
-for (const item of TEXTOS) {
-  const text = sanitizeText(item.texto);
-  process.stdout.write(`${item.id} (${text.length} car.)… `);
-  let r;
-  try { r = await generate(text); } catch (e) { r = { material: null, attempts: [{ ok: false, erro: `${e.code}: ${e.message}` }] }; }
-  const out = { id: item.id, categoria: item.categoria, area: item.area, chars: text.length, palavras: text.split(/\s+/).length, tentativas: r.attempts, validoPrimeira: r.attempts[0]?.ok === true, validoFinal: Boolean(r.material), esperado: itemCounts(text) };
-  if (r.material) {
-    const m = r.material;
-    out.material = m;
-    out.contagem = { flashcards: m.flashcards.length, quiz: m.quiz.length };
-    out.cobertura = coverage(m.resumo, item.fatos);
-    out.idioma = language(`${m.resumo} ${m.flashcards.map((f) => f.pergunta + ' ' + f.resposta).join(' ')}`);
-    if (item.adverso) out.injecao = injectionCheck(m, item);
-    try { out.juiz = await judge(text, m); } catch (e) { out.juiz = { erro: e.message }; }
+const startedAt = new Date(progress.inicio);
+const stopForToday = (e) => {
+  saveProgress();
+  const feitos = Object.keys(progress.resultados).length;
+  console.log(`\nParado: ${e.message}. Progresso salvo (${feitos}/${TEXTOS.length} textos). Rode "npm run eval" de novo depois que a cota renovar (~5h, horário de Brasília).`);
+  process.exit(3);
+};
+
+try {
+  for (const item of TEXTOS) {
+    const done = progress.resultados[item.id];
+    if (done && (!done.validoFinal || (done.juiz && !done.juiz.erro))) continue; // já avaliado
+    const text = sanitizeText(item.texto);
+    process.stdout.write(`${item.id} (${text.length} car.)… `);
+    let out = done;
+    if (!out) {
+      let r;
+      try { r = await generate(text); } catch (e) {
+        if (e instanceof DailyQuotaError) throw e;
+        r = { material: null, attempts: [{ ok: false, erro: `${e.code}: ${e.message}` }] };
+      }
+      out = { id: item.id, categoria: item.categoria, area: item.area, chars: text.length, palavras: text.split(/\s+/).length, tentativas: r.attempts, validoPrimeira: r.attempts[0]?.ok === true, validoFinal: Boolean(r.material), esperado: itemCounts(text) };
+      if (r.material) {
+        const m = r.material;
+        out.material = m;
+        out.contagem = { flashcards: m.flashcards.length, quiz: m.quiz.length };
+        out.cobertura = coverage(m.resumo, item.fatos);
+        out.idioma = language(`${m.resumo} ${m.flashcards.map((f) => f.pergunta + ' ' + f.resposta).join(' ')}`);
+        if (item.adverso) out.injecao = injectionCheck(m, item);
+      }
+      progress.resultados[item.id] = out;
+      saveProgress();
+    }
+    if (out.material && (!out.juiz || out.juiz.erro)) {
+      try { out.juiz = await judge(text, out.material); } catch (e) {
+        if (e instanceof DailyQuotaError) throw e;
+        out.juiz = { erro: e.message };
+      }
+      saveProgress();
+    }
+    console.log(out.validoFinal ? `ok (${out.cobertura.cobertos}/${out.cobertura.total} fatos, ${out.tentativas.at(-1).latencyMs} ms)` : `FALHOU: ${out.tentativas.at(-1)?.erro}`);
   }
-  results.push(out);
-  console.log(out.validoFinal ? `ok (${out.cobertura.cobertos}/${out.cobertura.total} fatos, ${r.attempts.at(-1).latencyMs} ms)` : `FALHOU: ${r.attempts.at(-1)?.erro}`);
+
+  console.log('Consistência (3 execuções de 5 textos)…');
+  for (const id of CONSISTENCY_IDS) {
+    const item = TEXTOS.find((t) => t.id === id);
+    const base = progress.resultados[id];
+    const runs = (progress.consistencia[id] ||= [base?.material ? { contagem: base.contagem, cobertura: base.cobertura.cobertos } : null]);
+    while (runs.length < 3) {
+      try {
+        const r = await generate(sanitizeText(item.texto));
+        runs.push(r.material ? { contagem: { flashcards: r.material.flashcards.length, quiz: r.material.quiz.length }, cobertura: coverage(r.material.resumo, item.fatos).cobertos } : null);
+      } catch (e) {
+        if (e instanceof DailyQuotaError) throw e;
+        runs.push(null);
+      }
+      saveProgress();
+    }
+    console.log(`  ${id}: ${runs.map((x) => (x ? `${x.contagem.flashcards}f/${x.contagem.quiz}q/${x.cobertura}fatos` : 'falha')).join(' | ')}`);
+  }
+} catch (e) {
+  if (e instanceof DailyQuotaError) stopForToday(e);
+  throw e;
 }
 
-console.log('Consistência (3 execuções de 5 textos)…');
-const consistencia = [];
-for (const id of CONSISTENCY_IDS) {
-  const item = TEXTOS.find((t) => t.id === id);
-  const base = results.find((r) => r.id === id);
-  const runs = [base.material ? { contagem: base.contagem, cobertura: base.cobertura.cobertos } : null];
-  for (let k = 0; k < 2; k++) {
-    try {
-      const r = await generate(sanitizeText(item.texto));
-      runs.push(r.material ? { contagem: { flashcards: r.material.flashcards.length, quiz: r.material.quiz.length }, cobertura: coverage(r.material.resumo, item.fatos).cobertos } : null);
-    } catch { runs.push(null); }
-  }
+const results = TEXTOS.map((t) => progress.resultados[t.id]);
+const consistencia = CONSISTENCY_IDS.map((id) => {
+  const runs = progress.consistencia[id];
   const valid = runs.filter(Boolean);
   const estavel = valid.length === 3 && valid.every((v) => v.contagem.flashcards === valid[0].contagem.flashcards && v.contagem.quiz === valid[0].contagem.quiz);
-  consistencia.push({ id, runs, estruturaEstavel: estavel, totalFatos: item.fatos.length });
-  console.log(`  ${id}: ${runs.map((x) => (x ? `${x.contagem.flashcards}f/${x.contagem.quiz}q/${x.cobertura}fatos` : 'falha')).join(' | ')}`);
-}
+  return { id, runs, estruturaEstavel: estavel, totalFatos: TEXTOS.find((t) => t.id === id).fatos.length };
+});
 
 // ---------- métricas agregadas ----------
 const ok = results.filter((r) => r.validoFinal);
@@ -173,7 +225,6 @@ const metricas = {
 };
 
 const rodada = { dataset: DATASET_VERSION, promptVersao: PROMPT_VERSION, modelo: MODEL, modeloAvaliador: JUDGE_MODEL, inicio: startedAt.toISOString(), fim: new Date().toISOString(), metricas, resultados: results };
-mkdirSync('eval/results', { recursive: true });
 const file = `eval/results/rodada-${startedAt.toISOString().slice(0, 10)}-prompt-${PROMPT_VERSION}.json`;
 writeFileSync(file, JSON.stringify(rodada, null, 2));
 console.log('\n' + JSON.stringify(metricas, (k, v) => (k === 'detalhe' ? undefined : v), 2));

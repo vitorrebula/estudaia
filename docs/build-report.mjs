@@ -11,7 +11,7 @@ const back = R('./results/backend-tests.json');
 const front = R('./results/frontend-tests.json');
 const e2e = R('./results/e2e.json');
 const prod = R('./results/prod.json');
-const evalFile = readdirSync(new URL('../eval/results/', import.meta.url)).filter((f) => f.endsWith('.json')).sort().at(-1);
+const evalFile = readdirSync(new URL('../eval/results/', import.meta.url)).filter((f) => f.startsWith('rodada-') && f.endsWith('.json')).sort().at(-1);
 const ev = R(`../eval/results/${evalFile}`);
 const m = ev.metricas;
 const img = (f) => `data:image/png;base64,${readFileSync(new URL(`./img/${f}`, import.meta.url)).toString('base64')}`;
@@ -289,7 +289,7 @@ ${NOTES}
 <tr><td>Segurança</td><td>A chave da API existe apenas como variável de ambiente no servidor (verificado no build e em produção). Há defesa contra injeção de prompt, avaliada com textos adversos, limite de requisições por IP, CORS restrito e mensagens de erro sem detalhes internos.</td></tr>
 <tr><td>Justiça e ausência de vieses</td><td>O dataset cobre áreas e formatos variados, incluindo textos com erros de digitação. O revisor automático verificou conteúdo ofensivo ou enviesado em todas as respostas (${m.conteudoOfensivo.length ? 'ocorrências: ' + m.conteudoOfensivo.join(', ') : 'nenhuma ocorrência'}); pelo plano, qualquer ocorrência é defeito de severidade alta.</td></tr>
 <tr><td>Responsabilidade e supervisão humana</td><td>O sistema é apoio ao estudo e não substitui o material original nem o professor. Erros ficam registrados para depuração, os resultados da avaliação são versionados e o código é aberto para revisão.</td></tr>
-<tr><td>Uso consciente de recursos</td><td>O limite de 20.000 caracteres, o raciocínio mínimo do modelo, o limite de requisições e o uso de modelo simulado em todos os testes automatizados mantêm o consumo dentro da camada gratuita.</td></tr>
+<tr><td>Uso consciente de recursos</td><td>O limite de 20.000 caracteres, o raciocínio mínimo do modelo, o limite de requisições, a cadeia de modelos e o uso de modelo simulado em todos os testes automatizados mantêm o consumo dentro da camada gratuita.</td></tr>
 </tbody></table>
 
 <h2 class="pb">3. Visão geral da arquitetura</h2>
@@ -313,6 +313,7 @@ ${NOTES}
 <tr><td><code>eval/</code></td><td>Dataset de avaliação, script e resultados das rodadas</td></tr>
 </tbody></table>
 <h3>3.2 Tratamento de falhas da IA no plano gratuito</h3>
+<p><b>Cadeia de modelos.</b> No plano gratuito, cada modelo do Gemini aceita só 20 requisições por dia por projeto. Para que o site não pare quando essa cota acaba, o backend tenta os modelos em ordem: ${ev.modelo} (principal), gemini-3.5-flash-lite e gemini-3.1-flash-lite. Quando um modelo devolve 429, fica indisponível ou não existe mais, a mesma requisição passa para o próximo, e o modelo esgotado é pulado pelo tempo que o Google indica para a renovação, sem desperdiçar tempo do usuário. Só quando todos estão esgotados o usuário recebe a mensagem de limite.</p>
 <p>Como o sistema depende do plano gratuito do Gemini e da Vercel, a IA pode demorar, recusar pedidos por limite de uso ou ficar indisponível. Em todos esses casos o usuário recebe uma mensagem que explica que o EstudaIA usa o plano gratuito da API do Google Gemini, que tem limites de uso e pode ficar lento ou instável em horários de pico, e orienta a aguardar e tentar novamente. A proteção existe em duas camadas: o backend converte 429, 5xx, falhas de rede e timeout (45 s) em mensagens tratadas; e o front-end trata separadamente o caso em que a própria função serverless estoura o tempo e devolve erro sem JSON (502/503/504), além de um timeout próprio de 70 s.</p>
 <div class="shots">
   <figure><img src="${img('desktop-resumo.png')}"><figcaption>Figura 2. Resumo gerado em produção (desktop).</figcaption></figure>
@@ -354,6 +355,7 @@ ${NOTES}
 <tr><td>Modelos Gemini 3.x com raciocínio padrão levavam de 45 a 55 s por geração, acima do limite da função serverless</td><td>Alta</td><td>Raciocínio mínimo configurável (<code>thinkingLevel</code>); tempo caiu para cerca de 6 s.</td></tr>
 <tr><td>Requisições do próprio front-end seriam bloqueadas pelo CORS se o domínio de produção não estivesse na lista</td><td>Alta</td><td>Requisições da mesma origem passam a ser aceitas; outras origens continuam recebendo 403 (teste CTI17b).</td></tr>
 <tr><td>A sanitização removia tudo entre “&lt;” e “&gt;”, apagando trechos com desigualdades (ex.: “se a &lt; 0 … se a &gt; 0”); detectado na avaliação do modelo, quando um texto de 913 caracteres chegou ao Gemini com 642</td><td>Alta</td><td>Remoção restrita a blocos &lt;script&gt;/&lt;style&gt; e a tags com nomes de elementos HTML; teste de regressão com desigualdades. A rodada de avaliação foi refeita do zero depois da correção.</td></tr>
+<tr><td>A cota gratuita do modelo principal é de 20 requisições por dia; a primeira rodada de avaliação a esgotou e o site ficou sem IA</td><td>Crítica</td><td>Cadeia de modelos com troca automática e período de descanso por modelo (testes de unidade e verificação real em produção); a avaliação passou a usar o avaliador em outro modelo, salvar o progresso e parar sozinha ao atingir a cota diária, sendo concluída em dois dias.</td></tr>
 <tr><td>Falha da IA não explicava a causa provável</td><td>Média</td><td>Mensagens de cota, indisponibilidade e timeout passaram a explicar o plano gratuito do Google, no backend e no front-end.</td></tr>
 <tr><td>Mensagem de resposta incorreta do quiz terminava com “..”</td><td>Baixa</td><td>Pontuação final da alternativa removida antes de montar a frase.</td></tr>
 </tbody></table>
@@ -364,7 +366,7 @@ ${NOTES}
   <li><b>Revisão humana do modelo:</b> fidelidade e qualidade foram medidas por um modelo revisor; falta a revisão humana por amostragem prevista no plano.</li>
   <li><b>Navegadores reais:</b> Safari e Edge foram representados pelos motores WebKit e Chromium no Playwright, não pelos navegadores instalados.</li>
   <li><b>Limite de requisições em ambiente serverless:</b> o contador fica na memória de cada instância da função; com várias instâncias, o limite efetivo pode ser maior. Isso é aceitável para o MVP (RNF15) e pode evoluir para um armazenamento compartilhado.</li>
-  <li><b>Dependência do plano gratuito:</b> em picos de uso, o Gemini pode recusar pedidos por alguns minutos; o sistema informa o usuário, mas não tem um provedor alternativo.</li>
+  <li><b>Dependência do plano gratuito:</b> somando os três modelos da cadeia, a capacidade é de cerca de 60 gerações por dia. Acima disso, o sistema informa o usuário até a cota renovar; ativar o faturamento do projeto eliminaria esse limite a um custo de centavos.</li>
 </ul>
 
 <h2 class="pb">5. Acesso ao sistema e instruções de uso</h2>

@@ -53,7 +53,7 @@ npm test                         # unitários + integração (backend, Gemini si
 npm run test:coverage -w backend # cobertura dos módulos do backend
 npm run test:e2e                 # Playwright: Chromium, Firefox, WebKit, Edge e celular de 360 px
 npm run build && npm run check:secrets
-npm run eval                     # avaliação do modelo com o Gemini real (consome cota)
+npm run eval                     # avaliação do modelo com o Gemini real; retomável, para sozinha na cota diária
 ```
 
 Os nomes dos testes trazem os IDs do Plano de Testes (CTI01–CTI25, CTU01–CTU28).
@@ -63,7 +63,8 @@ Os nomes dos testes trazem os IDs do Plano de Testes (CTI01–CTI25, CTU01–CTU
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `GEMINI_API_KEY` | — | Chave da API do Gemini (obrigatória) |
-| `GEMINI_MODEL` | `gemini-3.6-flash` | Modelo usado |
+| `GEMINI_MODEL` | `gemini-3.6-flash` | Modelo principal |
+| `GEMINI_FALLBACK_MODELS` | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` | Modelos de reserva usados quando o principal esgota a cota diária (20 req/dia por modelo no plano gratuito) |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | Origens aceitas no CORS, separadas por vírgula |
 | `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `10` / `600000` | Limite de requisições por IP |
 | `AI_TIMEOUT_MS` | `45000` | Tempo máximo de espera pela IA |
