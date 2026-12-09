@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CheckIcon, TimerIcon, XIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react';
 import { computeScore } from '../lib/score.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -61,12 +62,13 @@ export default function Quiz({ questions, onFinish, now = () => Date.now() }) {
       </div>
       <div className="quiz-bar">
         {mode === 'prova' ? (
-          <span className="score-pill" aria-live="off">⏱ {clock(submitted ? elapsed : elapsed)} · {score.answered} de {round.length} respondidas</span>
+          <span className="score-pill" aria-live="off"><TimerIcon size={15} weight="bold" aria-hidden="true" /><span className="mono">{clock(elapsed)} · {score.answered} de {round.length} respondidas</span></span>
         ) : (
           <span className="score-pill" aria-live="polite">Acertos: {score.correct} de {score.answered} respondidas</span>
         )}
         {subset.length < questions.length && <span className="muted small">Refazendo {subset.length} questão(ões) que você errou</span>}
       </div>
+      <div className="quiz-progress" aria-hidden="true"><span style={{ transform: `scaleX(${round.length ? score.answered / round.length : 0})` }} /></div>
       {mode === 'prova' && !submitted && <p className="muted small">No modo prova, a correção aparece só quando você finalizar. Você pode mudar as respostas até lá.</p>}
 
       <ol className="quiz">
@@ -77,7 +79,7 @@ export default function Quiz({ questions, onFinish, now = () => Date.now() }) {
           return (
             <li key={`${subset[qi]}-${qi}`} className="question">
               <fieldset>
-                <legend>{qi + 1}. {q.pergunta}</legend>
+                <legend><span className="qn">{qi + 1}.</span> {q.pergunta}</legend>
                 <div className="options">
                   {q.alternativas.map((alt, ai) => {
                     let state = '';
@@ -96,8 +98,8 @@ export default function Quiz({ questions, onFinish, now = () => Date.now() }) {
                       >
                         <span className="letter">{LETTERS[ai]}</span>
                         <span>{alt}</span>
-                        {state === 'correct' && <span className="sr-only"> (resposta correta)</span>}
-                        {state === 'wrong' && <span className="sr-only"> (sua resposta, incorreta)</span>}
+                        {state === 'correct' && <><CheckIcon className="state-icon" size={18} weight="bold" aria-hidden="true" /><span className="sr-only"> (resposta correta)</span></>}
+                        {state === 'wrong' && <><XIcon className="state-icon" size={18} weight="bold" aria-hidden="true" /><span className="sr-only"> (sua resposta, incorreta)</span></>}
                       </button>
                     );
                   })}
@@ -116,7 +118,7 @@ export default function Quiz({ questions, onFinish, now = () => Date.now() }) {
 
       {mode === 'prova' && !submitted && (
         <div className="row center finish-row">
-          <button type="button" className="primary" onClick={() => { setElapsed(now() - startedAt); setSubmitted(true); }}>
+          <button type="button" className="btn primary btn-lg" onClick={() => { setElapsed(now() - startedAt); setSubmitted(true); }}>
             Finalizar prova{unanswered > 0 ? ` (${unanswered} sem resposta)` : ''}
           </button>
         </div>
@@ -131,9 +133,9 @@ export default function Quiz({ questions, onFinish, now = () => Date.now() }) {
           </p>
           <div className="row center">
             {wrong.length > 0 && wrong.length < round.length && (
-              <button type="button" className="primary" onClick={() => restart(wrong)}>Refazer só as erradas ({wrong.length})</button>
+              <button type="button" className="btn primary" onClick={() => restart(wrong)}>Refazer só as erradas ({wrong.length})</button>
             )}
-            <button type="button" className="ghost" onClick={() => restart(questions.map((_, i) => i))}>Refazer quiz</button>
+            <button type="button" className="btn ghost" onClick={() => restart(questions.map((_, i) => i))}><ArrowCounterClockwiseIcon size={16} aria-hidden="true" />Refazer quiz</button>
           </div>
         </div>
       )}

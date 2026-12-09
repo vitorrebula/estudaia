@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeftIcon, ArrowRightIcon, ArrowsClockwiseIcon, PlusIcon, TrashIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react';
 import { leitnerStats, normalizeLeitner, rate, initLeitner } from '../lib/leitner.js';
 
 const MODES = [
@@ -15,9 +16,22 @@ function Card({ card, flipped, onFlip }) {
       onClick={onFlip}
       aria-label={flipped ? 'Resposta. Clique para ver a pergunta' : 'Pergunta. Clique para ver a resposta'}
     >
-      <span className="flashcard-side">{flipped ? 'Resposta' : 'Pergunta'}</span>
-      <span className="flashcard-text">{flipped ? card.resposta : card.pergunta}</span>
-      <span className="flashcard-hint">{flipped ? 'Clique para voltar à pergunta' : 'Clique para virar'}</span>
+      <span className="flash-inner">
+        <span className="face front" aria-hidden={flipped}>
+          <span className="flashcard-side">Pergunta</span>
+          <span className="flashcard-text">{card.pergunta}</span>
+          <span className="flashcard-hint">Clique ou toque para virar</span>
+        </span>
+        <span className="face back" aria-hidden={!flipped}>
+          {flipped && (
+            <>
+              <span className="flashcard-side">Resposta</span>
+              <span className="flashcard-text">{card.resposta}</span>
+              <span className="flashcard-hint">Clique para voltar à pergunta</span>
+            </>
+          )}
+        </span>
+      </span>
     </button>
   );
 }
@@ -41,13 +55,17 @@ function Browse({ cards }) {
   });
   return (
     <>
-      <p className="muted center-text" aria-live="polite">Cartão {i + 1} de {cards.length}</p>
-      <Card card={cards[i]} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
-      <div className="row center">
-        <button type="button" className="ghost" onClick={() => go(-1)} disabled={i === 0}>← Anterior</button>
-        <button type="button" className="ghost" onClick={() => setFlipped((f) => !f)}>Virar</button>
-        <button type="button" className="ghost" onClick={() => go(1)} disabled={i === cards.length - 1}>Próximo →</button>
+      <div className="progress" aria-hidden="true">
+        <div className="progress-bar" style={{ transform: `scaleX(${(i + 1) / cards.length})` }} />
       </div>
+      <p className="flash-meta" aria-live="polite"><span className="mono">Cartão {i + 1} de {cards.length}</span></p>
+      <Card card={cards[i]} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+      <div className="flash-nav">
+        <button type="button" className="btn ghost" onClick={() => go(-1)} disabled={i === 0}><ArrowLeftIcon size={16} aria-hidden="true" />Anterior</button>
+        <button type="button" className="btn quiet" onClick={() => setFlipped((f) => !f)}><ArrowsClockwiseIcon size={16} aria-hidden="true" />Virar</button>
+        <button type="button" className="btn ghost" onClick={() => go(1)} disabled={i === cards.length - 1}>Próximo<ArrowRightIcon size={16} aria-hidden="true" /></button>
+      </div>
+      <p className="muted small center-text keyboard-tip">Dica: use as setas do teclado para navegar.</p>
     </>
   );
 }
@@ -66,29 +84,29 @@ function Review({ cards, srs, onSrsChange }) {
   return (
     <>
       <div className="progress" aria-label={`${stats.mastered} de ${stats.total} cartões dominados`}>
-        <div className="progress-bar" style={{ width: `${(stats.mastered / stats.total) * 100}%` }} />
+        <div className="progress-bar" style={{ transform: `scaleX(${stats.mastered / stats.total})` }} />
       </div>
-      <p className="muted center-text" aria-live="polite">
+      <p className="flash-meta" aria-live="polite">
         Dominados: {stats.mastered} de {stats.total} · na fila: {stats.remaining}
       </p>
       {stats.done ? (
         <div className="final-score" role="status">
           <p className="final-number">Tudo dominado!</p>
           <p>Você acertou todos os cartões duas vezes seguidas.</p>
-          <button type="button" className="ghost" onClick={() => onSrsChange(initLeitner(cards.length))}>Recomeçar revisão</button>
+          <button type="button" className="btn ghost" onClick={() => onSrsChange(initLeitner(cards.length))}><ArrowCounterClockwiseIcon size={16} aria-hidden="true" />Recomeçar revisão</button>
         </div>
       ) : (
         <>
           <Card card={cards[current]} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
           {flipped ? (
-            <div className="row center rating" role="group" aria-label="Como foi?">
-              <button type="button" className="rate bad" onClick={() => answer('errei')}>Errei</button>
-              <button type="button" className="rate mid" onClick={() => answer('dificil')}>Difícil</button>
-              <button type="button" className="rate good" onClick={() => answer('acertei')}>Acertei</button>
+            <div className="rating" role="group" aria-label="Como foi?">
+              <button type="button" className="rate bad" onClick={() => answer('errei')} aria-label="Errei">Errei<small aria-hidden="true">volta logo</small></button>
+              <button type="button" className="rate mid" onClick={() => answer('dificil')} aria-label="Difícil">Difícil<small aria-hidden="true">volta depois</small></button>
+              <button type="button" className="rate good" onClick={() => answer('acertei')} aria-label="Acertei">Acertei<small aria-hidden="true">avança</small></button>
             </div>
           ) : (
             <div className="row center">
-              <button type="button" className="primary" onClick={() => setFlipped(true)}>Mostrar resposta</button>
+              <button type="button" className="btn primary" onClick={() => setFlipped(true)}>Mostrar resposta</button>
             </div>
           )}
           <p className="muted small center-text">
@@ -115,7 +133,7 @@ function Editor({ cards, onSave }) {
     <div className="editor">
       {draft.map((c, i) => (
         <div className="editor-card" key={i}>
-          <span className="letter">{i + 1}</span>
+          <span className="index">{String(i + 1).padStart(2, '0')}</span>
           <div className="editor-fields">
             <label>
               <span className="sr-only">Pergunta {i + 1}</span>
@@ -126,13 +144,13 @@ function Editor({ cards, onSave }) {
               <textarea rows={2} value={c.resposta} placeholder="Resposta" onChange={(e) => update(i, 'resposta', e.target.value)} aria-label={`Resposta ${i + 1}`} />
             </label>
           </div>
-          <button type="button" className="ghost small-btn" onClick={() => setDraft((d) => d.filter((_, j) => j !== i))} aria-label={`Excluir cartão ${i + 1}`}>Excluir</button>
+          <button type="button" className="icon-btn" onClick={() => setDraft((d) => d.filter((_, j) => j !== i))} aria-label={`Excluir cartão ${i + 1}`}><TrashIcon size={17} /></button>
         </div>
       ))}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="row">
-        <button type="button" className="ghost" onClick={() => setDraft((d) => [...d, { pergunta: '', resposta: '' }])}>+ Adicionar cartão</button>
-        <button type="button" className="primary" onClick={save}>Salvar cartões</button>
+        <button type="button" className="btn ghost" onClick={() => setDraft((d) => [...d, { pergunta: '', resposta: '' }])} ><PlusIcon size={16} aria-hidden="true" />Adicionar cartão</button>
+        <button type="button" className="btn primary" onClick={save}>Salvar cartões</button>
       </div>
     </div>
   );

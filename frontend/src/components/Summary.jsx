@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
 
 export default function Summary({ text }) {
   const [copied, setCopied] = useState(null);
@@ -17,7 +18,8 @@ export default function Summary({ text }) {
     <section aria-label="Resumo">
       <div className="section-head">
         <h2>Resumo</h2>
-        <button type="button" className="ghost" onClick={copy}>
+        <button type="button" className="btn ghost small-btn" onClick={copy}>
+          {copied === 'ok' ? <CheckIcon size={15} weight="bold" aria-hidden="true" /> : <CopyIcon size={15} aria-hidden="true" />}
           {copied === 'ok' ? 'Copiado!' : 'Copiar resumo'}
         </button>
       </div>

@@ -142,7 +142,7 @@ describe('Repetição espaçada na interface', () => {
     await user.clear(screen.getByLabelText('Resposta 1'));
     await user.type(screen.getByLabelText('Resposta 1'), 'Cloroplastos (editado)');
     await user.click(screen.getByRole('button', { name: 'Excluir cartão 3' }));
-    await user.click(screen.getByRole('button', { name: '+ Adicionar cartão' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar cartão' }));
     await user.type(screen.getByLabelText('Pergunta 3'), 'Pergunta nova?');
     await user.click(screen.getByRole('button', { name: 'Salvar cartões' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Preencha a pergunta e a resposta/);
@@ -224,7 +224,7 @@ describe('Modo prova e refazer erradas', () => {
     await user.click(within(g()[1]).getByRole('button', { name: /Hélio/ }));
     t = 83_000;
     await act(async () => { vi.advanceTimersByTime(1000); });
-    expect(screen.getByText(/⏱ 01:23/)).toBeInTheDocument();
+    expect(screen.getByText(/^01:23 · \d+ de 3 respondidas$/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finalizar prova (1 sem resposta)' }));
     expect(screen.getByText('1 de 3')).toBeInTheDocument();
     expect(screen.getByText(/Pontuação final: 33% de acertos\. Tempo: 01:23\./)).toBeInTheDocument();
