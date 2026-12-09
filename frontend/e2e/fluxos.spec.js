@@ -162,3 +162,13 @@ test('PROVA-E2E-01: modo prova, finalizar e refazer só as erradas', async ({ pa
     await expect(page.getByText(/Refazendo \d questão/)).toBeVisible();
   }
 });
+
+test('CTU23b: abas de resultado cabem inteiras na tela', async ({ page }) => {
+  await gerar(page);
+  const vw = page.viewportSize().width;
+  for (const name of [/Resumo/, /Flashcards/, /Quiz/]) {
+    const box = await page.getByRole('tab', { name }).boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vw);
+  }
+});

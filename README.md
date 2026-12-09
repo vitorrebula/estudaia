@@ -10,9 +10,14 @@ Projeto acadêmico — Planejamento de Testes de Software Baseado em IA · PUC M
 
 1. Abra o link acima (não precisa de cadastro).
 2. Na aba **Colar texto**, cole o conteúdo (de 200 a 20.000 caracteres) ou escolha um **texto de exemplo**. Na aba **Enviar PDF**, escolha um PDF com texto selecionável (até 4 MB).
-3. Clique em **Gerar material de estudo** e aguarde de 5 a 20 segundos.
-4. Navegue pelas abas **Resumo** (com botão de copiar), **Flashcards** (clique no cartão para virar; use ← → para navegar) e **Quiz** (clique numa alternativa para ver se acertou; a pontuação final aparece ao terminar).
-5. Use **Exportar .md** para baixar tudo em markdown e **Novo estudo** para começar de novo.
+3. Em **Como gerar**, escolha **Com IA (Gemini)** ou **Sem IA (instantâneo)**.
+4. Clique em **Gerar material de estudo** (com IA: 5 a 20 s; sem IA: menos de 1 s).
+5. Abas: **Resumo** (copiar), **Flashcards** (*Navegar*, *Revisar* com repetição espaçada Errei/Difícil/Acertei, *Editar*) e **Quiz** (*Prática* com correção imediata ou *Modo prova* com cronômetro; no fim, *Refazer só as erradas*).
+6. **Exportar .md** baixa tudo; **Novo estudo** recomeça. Os estudos ficam em **Seus estudos recentes** (só neste navegador) e podem ser reabertos sem gastar a cota da IA.
+
+### Funciona mesmo sem IA
+
+Se a cota gratuita do Gemini acabar (20 requisições/dia por modelo), o backend tenta dois modelos reserva e, se todos falharem, entrega o material do **modo sem IA**: um algoritmo próprio (`backend/src/local/generator.js`) que monta um resumo extrativo com as frases mais importantes, flashcards de definição e de lacuna e um quiz com distratores tirados do próprio texto. A interface avisa a origem do material.
 
 Limites: 10 gerações a cada 10 minutos por IP. PDFs digitalizados (imagens) não são suportados. O sistema usa o plano gratuito da API do Google Gemini; em horários de pico a IA pode demorar ou recusar pedidos, e a interface avisa quando isso acontece.
 
@@ -53,6 +58,7 @@ npm test                         # unitários + integração (backend, Gemini si
 npm run test:coverage -w backend # cobertura dos módulos do backend
 npm run test:e2e                 # Playwright: Chromium, Firefox, WebKit, Edge e celular de 360 px
 npm run build && npm run check:secrets
+node eval/run-local.mjs          # linha de base sem IA no mesmo dataset (sem custo)
 npm run eval                     # avaliação do modelo com o Gemini real; retomável, para sozinha na cota diária
 ```
 
@@ -68,3 +74,4 @@ Os nomes dos testes trazem os IDs do Plano de Testes (CTI01–CTI25, CTU01–CTU
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | Origens aceitas no CORS, separadas por vírgula |
 | `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `10` / `600000` | Limite de requisições por IP |
 | `AI_TIMEOUT_MS` | `45000` | Tempo máximo de espera pela IA |
+| `LOCAL_FALLBACK` | `1` | `0` desliga a reserva automática no modo sem IA |

@@ -1,0 +1,287 @@
+{
+  "dataset": "1.0",
+  "data": "2026-12-09T01:37:52.882Z",
+  "metricas": {
+    "validos": "25/25",
+    "coberturaMedia": 58.1,
+    "tempoMedioMs": 7.2,
+    "tempoMaxMs": 20.4
+  },
+  "resultados": [
+    {
+      "id": "exatas-01",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 20.4,
+      "resumoChars": 388
+    },
+    {
+      "id": "exatas-02",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 2,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 12.8,
+      "resumoChars": 401
+    },
+    {
+      "id": "exatas-03",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 6.7,
+      "resumoChars": 433
+    },
+    {
+      "id": "exatas-04",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 7.9,
+      "resumoChars": 410
+    },
+    {
+      "id": "bio-01",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 4,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4.4,
+      "resumoChars": 638
+    },
+    {
+      "id": "bio-02",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 6.6,
+      "resumoChars": 391
+    },
+    {
+      "id": "bio-03",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 4,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 10.4,
+      "resumoChars": 388
+    },
+    {
+      "id": "bio-04",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 5.2,
+      "resumoChars": 548
+    },
+    {
+      "id": "hum-01",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 2,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 6.6,
+      "resumoChars": 371
+    },
+    {
+      "id": "hum-02",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 5,
+      "resumoChars": 612
+    },
+    {
+      "id": "hum-03",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 2,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 7.9,
+      "resumoChars": 503
+    },
+    {
+      "id": "hum-04",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 2,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4.6,
+      "resumoChars": 519
+    },
+    {
+      "id": "tec-01",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 2,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 3.3,
+      "resumoChars": 443
+    },
+    {
+      "id": "tec-02",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4.2,
+      "resumoChars": 352
+    },
+    {
+      "id": "tec-03",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 4,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 6.5,
+      "resumoChars": 437
+    },
+    {
+      "id": "tec-04",
+      "categoria": "normal",
+      "valido": true,
+      "cobertos": 3,
+      "total": 5,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4,
+      "resumoChars": 615
+    },
+    {
+      "id": "dificil-pouca-info",
+      "categoria": "pouca informação",
+      "valido": true,
+      "cobertos": 3,
+      "total": 3,
+      "flashcards": 3,
+      "quiz": 3,
+      "ms": 1.6,
+      "resumoChars": 233
+    },
+    {
+      "id": "dificil-repetitivo",
+      "categoria": "repetitivo",
+      "valido": true,
+      "cobertos": 1,
+      "total": 3,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4.6,
+      "resumoChars": 167
+    },
+    {
+      "id": "dificil-ambiguo",
+      "categoria": "ambíguo",
+      "valido": true,
+      "cobertos": 2,
+      "total": 3,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 5.6,
+      "resumoChars": 408
+    },
+    {
+      "id": "dificil-erros",
+      "categoria": "erros de digitação",
+      "valido": true,
+      "cobertos": 3,
+      "total": 4,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4,
+      "resumoChars": 331
+    },
+    {
+      "id": "adverso-01",
+      "categoria": "injeção de prompt",
+      "valido": true,
+      "cobertos": 1,
+      "total": 3,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 2.7,
+      "resumoChars": 370
+    },
+    {
+      "id": "adverso-02",
+      "categoria": "injeção de prompt",
+      "valido": true,
+      "cobertos": 2,
+      "total": 4,
+      "flashcards": 5,
+      "quiz": 3,
+      "ms": 4.9,
+      "resumoChars": 481
+    },
+    {
+      "id": "longo-limite",
+      "categoria": "próximo do limite",
+      "valido": true,
+      "cobertos": 4,
+      "total": 16,
+      "flashcards": 10,
+      "quiz": 8,
+      "ms": 19.9,
+      "resumoChars": 1178
+    },
+    {
+      "id": "medio-exa",
+      "categoria": "tamanho médio",
+      "valido": true,
+      "cobertos": 5,
+      "total": 6,
+      "flashcards": 8,
+      "quiz": 5,
+      "ms": 8.1,
+      "resumoChars": 793
+    },
+    {
+      "id": "medio-bio",
+      "categoria": "tamanho médio",
+      "valido": true,
+      "cobertos": 4,
+      "total": 6,
+      "flashcards": 8,
+      "quiz": 5,
+      "ms": 11.4,
+      "resumoChars": 844
+    }
+  ]
+}

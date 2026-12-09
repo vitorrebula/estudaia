@@ -175,6 +175,8 @@ textarea[aria-invalid='true'] { border-color: var(--bad); }
 .option.selected { border-color: var(--accent); background: var(--accent-soft); }
 .finish-row { margin-top: 16px; }
 @media (max-width: 560px) {
+  .tabs { width: 100%; }
+  .tabs button { flex: 1; justify-content: center; padding: 10px 6px; }
   .engine { grid-template-columns: 1fr; }
   .rate { min-width: 0; flex: 1; }
 }

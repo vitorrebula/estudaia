@@ -77,3 +77,35 @@ test('CTI02 em produção: o JavaScript servido não contém chave nem URL do Ge
     expect(js).not.toMatch(/AIza[0-9A-Za-z_-]{20,}|generativelanguage|GEMINI_API_KEY/);
   }
 });
+
+test('SEM-IA em produção: gerador local, revisão espaçada, modo prova e histórico', async ({ page }, info) => {
+  const shot = (n) => page.screenshot({ path: `${IMG}/${info.project.name}-${n}.png`, fullPage: true });
+  await page.goto('/');
+  await page.getByLabel('Usar um texto de exemplo').selectOption('revolucao-industrial');
+  await page.getByRole('radio', { name: /Sem IA/ }).check();
+  await shot('entrada-modos');
+  const t0 = Date.now();
+  await page.getByRole('button', { name: /gerar material/i }).click();
+  await expect(page.getByText('Gerado sem IA')).toBeVisible();
+  console.log(`[${info.project.name}] modo sem IA: ${((Date.now() - t0) / 1000).toFixed(2)}s`);
+  await shot('sem-ia-resumo');
+
+  await page.getByRole('tab', { name: /Flashcards/ }).click();
+  await page.getByRole('tab', { name: 'Revisar' }).click();
+  await page.getByRole('button', { name: 'Mostrar resposta' }).click();
+  await page.getByRole('button', { name: 'Acertei' }).click();
+  await page.getByRole('button', { name: 'Mostrar resposta' }).click();
+  await shot('revisar');
+
+  await page.getByRole('tab', { name: /Quiz/ }).click();
+  await page.getByRole('tab', { name: 'Modo prova' }).click();
+  const n = await page.getByRole('group').count();
+  for (let i = 0; i < n; i++) await page.getByRole('group').nth(i).getByRole('button').nth(i % 2).click();
+  await page.getByRole('button', { name: /Finalizar prova/ }).click();
+  await expect(page.getByText(/Tempo:/)).toBeVisible();
+  await shot('prova');
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Seus estudos recentes' })).toBeVisible();
+  await shot('historico');
+});

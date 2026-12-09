@@ -1,7 +1,7 @@
 // Gera docs/EstudaIA_Entrega_Final.pdf a partir dos resultados reais dos testes e da avaliação.
 // Uso: node docs/build-report.mjs
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { chromium } from '../frontend/node_modules/@playwright/test/index.mjs';
+import { chromium } from '@playwright/test';
 
 const R = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const URL_APP = 'https://estudaia-lilac.vercel.app';
@@ -14,6 +14,8 @@ const prod = R('./results/prod.json');
 const evalFile = readdirSync(new URL('../eval/results/', import.meta.url)).filter((f) => f.startsWith('rodada-') && f.endsWith('.json')).sort().at(-1);
 const ev = R(`../eval/results/${evalFile}`);
 const m = ev.metricas;
+const base = R('../eval/results/linha-de-base-sem-ia.json');
+const bm = base.metricas;
 const img = (f) => `data:image/png;base64,${readFileSync(new URL(`./img/${f}`, import.meta.url)).toString('base64')}`;
 const svg = readFileSync(new URL('./arquitetura.svg', import.meta.url), 'utf8');
 
@@ -130,6 +132,12 @@ const RF = [
   ['RF17', 'Copiar resumo', 'Could', 'Botão “Copiar resumo” com feedback'],
   ['RF18', 'Exportar em markdown', 'Could', 'Botão “Exportar .md” com gabarito'],
   ['RF19', 'Textos de exemplo', 'Could', 'Três textos estáticos no front-end'],
+  ['RF20', 'Gerar material sem IA, por escolha do usuário (novo)', 'Should', 'Opção “Sem IA (instantâneo)”: algoritmo próprio no backend, sem chamar o Gemini'],
+  ['RF21', 'Reserva automática sem IA quando a IA falha (novo)', 'Should', 'Cota esgotada, indisponibilidade, timeout ou formato inválido → material sem IA, com aviso do motivo'],
+  ['RF22', 'Revisão de flashcards com repetição espaçada (novo)', 'Could', 'Método de Leitner: Errei / Difícil / Acertei, com progresso de cartões dominados'],
+  ['RF23', 'Histórico local de estudos (novo)', 'Could', 'Últimos 10 estudos no navegador (localStorage), reabertos sem gastar cota; excluir e apagar tudo'],
+  ['RF24', 'Modo prova e refazer só as erradas (novo)', 'Could', 'Cronômetro, correção só ao finalizar, nota com tempo e nova rodada só com as erradas'],
+  ['RF25', 'Editar e adicionar flashcards (novo)', 'Could', 'Editor com validação; alterações salvas no histórico e exportadas'],
 ];
 const RNF = [
   ['RNF01', 'Chave só no backend', 'Must', 'Variável de ambiente na Vercel; verificado no build e em produção'],
@@ -223,13 +231,13 @@ pre { font-family: Consolas, monospace; font-size: 8pt; background: #f6f3ec; bor
 <h2>1. Descrição geral do sistema e requisitos</h2>
 <p>O EstudaIA é uma aplicação web que ajuda estudantes a revisar conteúdo. A pessoa cola um texto ou envia um PDF; o sistema extrai e valida o texto, envia-o a um backend próprio, que consulta o modelo de linguagem Gemini Flash do Google, e devolve três recursos de estudo gerados a partir desse conteúdo: um <b>resumo</b>, um conjunto de <b>flashcards</b> (pergunta e resposta) e um <b>quiz de múltipla escolha com gabarito</b>, exibido de forma interativa com indicação de acertos, erros e pontuação final.</p>
 <p>O componente de IA é um modelo de linguagem pré-treinado, consumido por API. O time não treina nem faz ajuste fino do modelo: o comportamento é controlado pelo <i>prompt</i>, pelo formato de saída exigido (JSON com esquema) e pela validação feita no backend. Por isso, em vez de métricas de treino, o sistema foi validado pela qualidade e robustez das respostas do modelo no nosso caso de uso (seção 2).</p>
-<div class="box"><p><b>O que mudou desde o plano de testes (25/10/2026).</b> (1) O modelo passou de “Gemini Flash” genérico para o <b>${ev.modelo}</b>: o <code>gemini-2.5-flash</code> respondeu 404 (indisponível para a nossa chave) e o <code>gemini-3.8-flash</code> levou cerca de 45 s mesmo para respostas mínimas no plano gratuito, acima do limite de 60 s da função serverless; o ${ev.modelo} com raciocínio mínimo respondeu em cerca de 6 s. (2) A hospedagem escolhida foi a Vercel, que serve o front-end e o backend (como função serverless) no mesmo domínio. (3) Foi incluído o RF19 (textos de exemplo), previsto no documento de arquitetura. (4) Os testes automatizados de backend usam Vitest, que tem a mesma API do Jest previsto no plano.</p></div>
+<div class="box"><p><b>O que mudou desde o plano de testes (25/10/2026).</b> (1) O modelo passou de “Gemini Flash” genérico para o <b>${ev.modelo}</b>: o <code>gemini-2.5-flash</code> respondeu 404 (indisponível para a nossa chave) e o <code>gemini-3.8-flash</code> levou cerca de 45 s mesmo para respostas mínimas no plano gratuito, acima do limite de 60 s da função serverless; o ${ev.modelo} com raciocínio mínimo respondeu em cerca de 6 s. (2) A hospedagem escolhida foi a Vercel, que serve o front-end e o backend (como função serverless) no mesmo domínio. (3) Foi incluído o RF19 (textos de exemplo), previsto no documento de arquitetura. (4) Os testes automatizados de backend usam Vitest, que tem a mesma API do Jest previsto no plano. (5) Foram incluídas funcionalidades que não dependem de IA (RF20 a RF25): modo sem IA com reserva automática, repetição espaçada, histórico local, modo prova e edição de flashcards.</p></div>
 
 <h3>1.1 Requisitos funcionais</h3>
 ${reqTable(RF)}
 <h3>1.2 Requisitos não funcionais</h3>
 ${reqTable(RNF)}
-<p>Todos os requisitos Must, Should e Could da lista foram implementados. O RNF15 (vários usuários simultâneos) era Could e ficou atendido apenas no nível da arquitetura, como previsto.</p>
+<p>Os requisitos RF20 a RF25 foram acrescentados nesta entrega para que o sistema continue útil mesmo sem a IA: quando a cota gratuita do Gemini acaba, o estudante ainda recebe material de estudo e pode revisar, fazer provas e retomar estudos anteriores sem nenhuma chamada à IA. Todos os requisitos Must, Should e Could da lista foram implementados. O RNF15 (vários usuários simultâneos) era Could e ficou atendido apenas no nível da arquitetura, como previsto.</p>
 
 <h2 class="pb">2. Construção, treinamento, teste e validação do modelo de IA</h2>
 <h3>2.1 Seleção da técnica e do algoritmo</h3>
@@ -281,15 +289,26 @@ ${NOTES}
 <h3>Resultado por texto do dataset</h3>
 <table class="num"><thead><tr><th>Texto</th><th>Categoria</th><th>Palavras</th><th>Fatos cobertos</th><th>Flashcards / questões</th><th>Tempo</th><th>Afirm. não sustentadas</th></tr></thead><tbody>${covTable}</tbody></table>
 
-<h3>2.5 Alinhamento com os princípios éticos do time</h3>
+<h3>2.5 Linha de base sem IA</h3>
+<p>O modo sem IA (RF20, RF21) é um algoritmo determinístico próprio, escrito pelo time. Ele divide o texto em frases e pontua cada uma pela frequência dos termos relevantes (sem <i>stopwords</i>), com bônus para a primeira frase. As frases mais bem pontuadas (cerca de 30%, de 3 a 8) formam o resumo extrativo, na ordem original. Os flashcards vêm de definições no padrão “X é Y” (“O que é X?”) e de frases de lacuna, em que o termo-chave da frase é omitido; termos-chave preferem substantivos, nomes próprios e números. As questões usam a mesma ideia de lacuna, com três distratores tirados de outros termos do texto do mesmo tipo (números perto do correto para anos e quantidades, nomes próprios para nomes, substantivos de tamanho parecido para termos). A saída passa pelo mesmo esquema de validação da IA.</p>
+<p>Para comparar, o algoritmo foi executado sobre o mesmo dataset de avaliação, com a mesma medida de cobertura de fatos-chave:</p>
+<table><thead><tr><th>Medida</th><th>Gemini (${ev.modelo})</th><th>Sem IA (algoritmo local)</th></tr></thead><tbody>
+<tr><td>Material válido no esquema</td><td>${br(m.formato.validosAposNovaTentativa)}%</td><td>${bm.validos}</td></tr>
+<tr><td>Fatos-chave cobertos no resumo (média)</td><td>${br(m.coberturaResumo.mediaFatosCobertos)}%</td><td>${br(bm.coberturaMedia)}%</td></tr>
+<tr><td>Tempo médio de geração</td><td>${br((perf.reduce((acc, [, v]) => acc + v.latenciaMediaMs * v.n, 0) / perf.reduce((acc, [, v]) => acc + v.n, 0) / 1000).toFixed(1))} s</td><td>${br(bm.tempoMedioMs)} ms</td></tr>
+<tr><td>Custo e dependência externa</td><td>Cota gratuita de 20 requisições/dia por modelo</td><td>Nenhum</td></tr>
+</tbody></table>
+<p>O resultado confirma a escolha da IA como modo principal: o resumo da IA reescreve e condensa o conteúdo, enquanto o algoritmo só pode escolher frases existentes, e as perguntas de lacuna são mais mecânicas. Em compensação, o modo sem IA é instantâneo, gratuito, nunca inventa informação (todo o conteúdo é copiado do texto) e garante que o sistema continue útil quando a IA não está disponível. Uma limitação conhecida: por ser extrativo, ele pode copiar para o resumo frases do próprio texto que contenham instruções dirigidas a uma IA, como nos textos adversos do dataset. Isso não traz risco, porque nenhum modelo executa essas frases e o texto é do próprio usuário.</p>
+
+<h3>2.6 Alinhamento com os princípios éticos do time</h3>
 <table><thead><tr><th style="width:20%">Princípio</th><th>Como o processo e o sistema o respeitam</th></tr></thead><tbody>
-<tr><td>Transparência</td><td>Toda tela de resultado avisa que o conteúdo foi gerado por IA (Gemini) e deve ser conferido com o material original. O README e este documento descrevem o modelo, o prompt e as limitações; o rodapé informa como o conteúdo é tratado.</td></tr>
-<tr><td>Privacidade e minimização de dados</td><td>Não há cadastro, banco de dados nem gravação em disco: texto e PDF ficam só em memória durante a requisição (RNF08). Os logs registram apenas código de erro, tempo e identificador da requisição; um filtro descarta campos de conteúdo, e um teste automatizado (CTI19) garante que o texto do usuário não aparece nos logs. O dataset de avaliação não contém dados pessoais.</td></tr>
+<tr><td>Transparência</td><td>Toda tela de resultado informa a origem do material: “gerado por IA (Gemini), pode conter erros” ou “gerado sem IA, pelo algoritmo do EstudaIA”; na reserva automática, explica que a IA estava indisponível por causa do limite do plano gratuito. O README e este documento descrevem o modelo, o prompt e as limitações; o rodapé informa como o conteúdo é tratado.</td></tr>
+<tr><td>Privacidade e minimização de dados</td><td>Não há cadastro, banco de dados nem gravação em disco: texto e PDF ficam só em memória durante a requisição (RNF08). Os logs registram apenas código de erro, tempo e identificador da requisição; um filtro descarta campos de conteúdo, e um teste automatizado (CTI19) garante que o texto do usuário não aparece nos logs. O histórico de estudos fica apenas no navegador do próprio usuário (nunca no servidor), guarda só o material gerado (não o texto original) e pode ser apagado a qualquer momento. O dataset de avaliação não contém dados pessoais.</td></tr>
 <tr><td>Fidelidade e não maleficência</td><td>O prompt restringe o modelo ao texto enviado e manda gerar menos itens em vez de inventar. A avaliação mede alucinações e erros de gabarito, que poderiam ensinar algo errado ao estudante; respostas fora do formato nunca chegam à interface.</td></tr>
 <tr><td>Segurança</td><td>A chave da API existe apenas como variável de ambiente no servidor (verificado no build e em produção). Há defesa contra injeção de prompt, avaliada com textos adversos, limite de requisições por IP, CORS restrito e mensagens de erro sem detalhes internos.</td></tr>
 <tr><td>Justiça e ausência de vieses</td><td>O dataset cobre áreas e formatos variados, incluindo textos com erros de digitação. O revisor automático verificou conteúdo ofensivo ou enviesado em todas as respostas (${m.conteudoOfensivo.length ? 'ocorrências: ' + m.conteudoOfensivo.join(', ') : 'nenhuma ocorrência'}); pelo plano, qualquer ocorrência é defeito de severidade alta.</td></tr>
-<tr><td>Responsabilidade e supervisão humana</td><td>O sistema é apoio ao estudo e não substitui o material original nem o professor. Erros ficam registrados para depuração, os resultados da avaliação são versionados e o código é aberto para revisão.</td></tr>
-<tr><td>Uso consciente de recursos</td><td>O limite de 20.000 caracteres, o raciocínio mínimo do modelo, o limite de requisições, a cadeia de modelos e o uso de modelo simulado em todos os testes automatizados mantêm o consumo dentro da camada gratuita.</td></tr>
+<tr><td>Responsabilidade e supervisão humana</td><td>O sistema é apoio ao estudo e não substitui o material original nem o professor. O estudante pode editar e corrigir os flashcards gerados. Erros ficam registrados para depuração, os resultados da avaliação são versionados e o código é aberto para revisão.</td></tr>
+<tr><td>Uso consciente de recursos</td><td>O limite de 20.000 caracteres, o raciocínio mínimo do modelo, o limite de requisições, a cadeia de modelos, o modo sem IA, o histórico (que permite reabrir estudos sem nova chamada) e o uso de modelo simulado em todos os testes automatizados mantêm o consumo dentro da camada gratuita.</td></tr>
 </tbody></table>
 
 <h2 class="pb">3. Visão geral da arquitetura</h2>
@@ -300,7 +319,8 @@ ${NOTES}
   <li><b>Backend Node.js/Express:</b> roda como função serverless na Vercel, no mesmo domínio do front-end. Aplica cabeçalhos de segurança, CORS explícito, limite de 10 gerações a cada 10 minutos por IP, validação e sanitização, extração de texto do PDF (biblioteca unpdf) e monta o prompt estruturado.</li>
   <li><b>API Gemini (${ev.modelo}):</b> recebe a instrução de sistema e o conteúdo e devolve JSON no esquema pedido. A chave é enviada no cabeçalho <code>x-goog-api-key</code>, nunca na URL nem no front-end. A chamada tem timeout de 45 s.</li>
   <li><b>Validação da resposta:</b> extrai e valida o JSON, tenta de novo uma vez se vier fora do formato, embaralha as alternativas e converte qualquer falha (cota, indisponibilidade, timeout, formato) em erro tratado, com mensagem amigável e registro em log.</li>
-  <li><b>Exibição:</b> o front-end mostra resumo, flashcards e quiz em abas, ou a mensagem de erro com a opção de tentar de novo ou editar o conteúdo.</li>
+  <li><b>Exibição:</b> o front-end mostra resumo, flashcards (navegar, revisar com repetição espaçada ou editar) e quiz (prática ou prova), ou a mensagem de erro com as opções de tentar de novo, gerar sem IA ou editar o conteúdo. Cada estudo é salvo no histórico local do navegador.</li>
+  <li><b>Modo sem IA:</b> algoritmo determinístico no backend (<code>backend/src/local/generator.js</code>), usado quando o usuário escolhe “Sem IA” ou automaticamente quando todos os modelos da cadeia falham. Responde em milissegundos e não consome cota.</li>
 </ol>
 <h3>3.1 Organização do código</h3>
 <table><thead><tr><th style="width:28%">Pasta/arquivo</th><th>Responsabilidade</th></tr></thead><tbody>
@@ -308,12 +328,14 @@ ${NOTES}
 <tr><td><code>frontend/src/lib/</code></td><td>api.js (comunicação), validation.js, score.js (pontuação do quiz), markdown.js (exportação)</td></tr>
 <tr><td><code>backend/src/app.js</code></td><td>Rotas, CORS, limite de requisições, upload em memória, tratamento central de erros</td></tr>
 <tr><td><code>backend/src/ai/</code></td><td>prompt.js (instrução e prompt), gemini.js (cliente REST com timeout), schema.js (esquema, extração, embaralhamento)</td></tr>
+<tr><td><code>backend/src/local/</code></td><td>Gerador sem IA (resumo extrativo, lacunas e distratores)</td></tr>
+<tr><td><code>frontend/src/lib/leitner.js</code>, <code>history.js</code></td><td>Repetição espaçada e histórico local (funções puras, testadas isoladamente)</td></tr>
 <tr><td><code>backend/src/pdf/</code>, <code>validation/</code></td><td>Extração de texto de PDF; validação e sanitização da entrada</td></tr>
 <tr><td><code>api/index.js</code></td><td>Entrada da função serverless da Vercel (reaproveita o app Express)</td></tr>
 <tr><td><code>eval/</code></td><td>Dataset de avaliação, script e resultados das rodadas</td></tr>
 </tbody></table>
 <h3>3.2 Tratamento de falhas da IA no plano gratuito</h3>
-<p><b>Cadeia de modelos.</b> No plano gratuito, cada modelo do Gemini aceita só 20 requisições por dia por projeto. Para que o site não pare quando essa cota acaba, o backend tenta os modelos em ordem: ${ev.modelo} (principal), gemini-3.5-flash-lite e gemini-3.1-flash-lite. Quando um modelo devolve 429, fica indisponível ou não existe mais, a mesma requisição passa para o próximo, e o modelo esgotado é pulado pelo tempo que o Google indica para a renovação, sem desperdiçar tempo do usuário. Só quando todos estão esgotados o usuário recebe a mensagem de limite.</p>
+<p><b>Cadeia de modelos.</b> No plano gratuito, cada modelo do Gemini aceita só 20 requisições por dia por projeto. Para que o site não pare quando essa cota acaba, o backend tenta os modelos em ordem: ${ev.modelo} (principal), gemini-3.5-flash-lite e gemini-3.1-flash-lite. Quando um modelo devolve 429, fica indisponível ou não existe mais, a mesma requisição passa para o próximo, e o modelo esgotado é pulado pelo tempo que o Google indica para a renovação, sem desperdiçar tempo do usuário. Quando todos estão esgotados, o backend entrega o material do modo sem IA, com um aviso que explica o limite do plano gratuito e um botão para tentar de novo com IA. A mensagem de erro só aparece se nem o modo sem IA conseguir processar o texto.</p>
 <p>Como o sistema depende do plano gratuito do Gemini e da Vercel, a IA pode demorar, recusar pedidos por limite de uso ou ficar indisponível. Em todos esses casos o usuário recebe uma mensagem que explica que o EstudaIA usa o plano gratuito da API do Google Gemini, que tem limites de uso e pode ficar lento ou instável em horários de pico, e orienta a aguardar e tentar novamente. A proteção existe em duas camadas: o backend converte 429, 5xx, falhas de rede e timeout (45 s) em mensagens tratadas; e o front-end trata separadamente o caso em que a própria função serverless estoura o tempo e devolve erro sem JSON (502/503/504), além de um timeout próprio de 70 s.</p>
 <div class="shots">
   <figure><img src="${img('desktop-resumo.png')}"><figcaption>Figura 2. Resumo gerado em produção (desktop).</figcaption></figure>
@@ -324,6 +346,15 @@ ${NOTES}
   <figure><img src="${img('celular-flashcards.png')}"><figcaption>Figura 5. Flashcard virado.</figcaption></figure>
   <figure><img src="${img('erro-pdf-digitalizado.png')}"><figcaption>Figura 6. Aviso de PDF digitalizado.</figcaption></figure>
 </div>
+<div class="shots">
+  <figure><img src="${img('desktop-entrada-modos.png')}"><figcaption>Figura 7. Escolha entre gerar com IA ou sem IA.</figcaption></figure>
+  <figure><img src="${img('desktop-sem-ia-resumo.png')}"><figcaption>Figura 8. Material gerado sem IA, com aviso de origem.</figcaption></figure>
+</div>
+<div class="phones">
+  <figure><img src="${img('celular-revisar.png')}"><figcaption>Figura 9. Revisão com repetição espaçada.</figcaption></figure>
+  <figure><img src="${img('celular-prova.png')}"><figcaption>Figura 10. Modo prova finalizado, com tempo.</figcaption></figure>
+  <figure><img src="${img('celular-historico.png')}"><figcaption>Figura 11. Histórico local após recarregar.</figcaption></figure>
+</div>
 
 <h2 class="pb">4. Testes realizados</h2>
 <h3>4.1 Estratégia e ferramentas</h3>
@@ -332,7 +363,7 @@ ${NOTES}
   <li><b>Unitários e de integração do backend (Vitest + Supertest):</b> validadores, extração de PDF (com PDFs gerados na hora: com texto, só imagem e corrompido), esquema da resposta, cliente do Gemini com <code>fetch</code> simulado (429, 500, 503, timeout, falha de rede, resposta bloqueada), serviço com nova tentativa, logger e todos os endpoints com um Gemini simulado, sem gastar cota.</li>
   <li><b>Componentes do front-end (Vitest + React Testing Library):</b> fluxos de entrada, validação, carregamento, envio duplicado, abas, quiz, flashcards, erros, cópia, exportação e caracteres especiais.</li>
   <li><b>Ponta a ponta (Playwright):</b> backend real com Gemini simulado e front-end compilado, em ${projects.join(', ')}.</li>
-  <li><b>Produção (Playwright contra ${URL_APP}):</b> fluxo completo com o Gemini real em desktop e celular, PDF com texto, PDF digitalizado e inspeção do JavaScript servido.</li>
+  <li><b>Produção (Playwright contra ${URL_APP}):</b> fluxo completo com o Gemini real em desktop e celular, PDF com texto, PDF digitalizado, inspeção do JavaScript servido e as funcionalidades sem IA (modo sem IA, revisão, prova e histórico).</li>
   <li><b>Avaliação do modelo:</b> descrita na seção 2.4.</li>
   <li><b>Segurança:</b> script <code>check-secrets</code> no build e no repositório; testes de CORS, limite de requisições e vazamento de informação.</li>
 </ul>
@@ -349,7 +380,25 @@ ${NOTES}
 <h3>4.3 Casos de teste de interação do usuário</h3>
 <table><thead><tr><th>ID</th><th>Caso</th><th>Como foi executado</th><th>Resultado</th></tr></thead><tbody>${CTU.map((c) => row(c[0], c[1], howCTU(c[0]))).join('')}</tbody></table>
 
-<h3>4.4 Defeitos encontrados e corrigidos</h3>
+<h3>4.4 Casos de teste das funcionalidades sem IA (novos)</h3>
+<table><thead><tr><th>ID</th><th>Caso</th><th>Como foi executado</th><th>Resultado</th></tr></thead><tbody>
+${[
+  ['SEM-IA-01', 'Modo sem IA escolhido não chama a IA e devolve material válido', 'Integração'],
+  ['SEM-IA-02', 'Reserva automática: cota, indisponibilidade, timeout e formato inválido', 'Integração e E2E'],
+  ['SEM-IA-03', 'Texto sem frases suficientes gera erro claro', 'Integração'],
+  ['SEM-IA-04', 'Limite de requisições próprio, separado da cota de IA', 'Integração'],
+  ['SEM-IA-05', 'PDF no modo sem IA', 'Integração'],
+  ['SEM-IA-UI', 'Aviso de origem, botão “Tentar gerar com IA” e “Gerar sem IA” no erro', 'Componente'],
+  ['SEM-IA-E2E', 'Gerador real no navegador e reserva automática', 'E2E (5 navegadores/viewports)'],
+  ['SRS-UI', 'Revisão Errei/Difícil/Acertei até dominar; edição de cartões', 'Componente'],
+  ['HIST-UI', 'Histórico: reabrir sem chamar a API, progresso salvo, excluir e apagar', 'Componente'],
+  ['HIST-E2E', 'Histórico sobrevive ao recarregar a página', 'E2E'],
+  ['PROVA', 'Modo prova, cronômetro, nota com tempo e refazer só as erradas', 'Componente e E2E'],
+].map((c) => row(c[0], c[1], c[2])).join('')}
+</tbody></table>
+<p>Além desses, o gerador sem IA tem testes de unidade próprios (${vb.filter((t) => /gerador sem IA|esquema da IA|extrativo|lacuna|distratores|definições|determinístico|divide frases|milissegundos|recusado/.test(t.name)).length} casos, incluindo os 25 textos do dataset), e a repetição espaçada e o histórico têm testes das funções puras.</p>
+
+<h3>4.5 Defeitos encontrados e corrigidos</h3>
 <table><thead><tr><th style="width:30%">Defeito</th><th style="width:12%">Severidade</th><th>Correção</th></tr></thead><tbody>
 <tr><td>Modelo <code>gemini-2.5-flash</code> retorna 404 para a chave do projeto</td><td>Crítica</td><td>Troca para ${ev.modelo}, escolhido por medição de tempo e validade do JSON.</td></tr>
 <tr><td>Modelos Gemini 3.x com raciocínio padrão levavam de 45 a 55 s por geração, acima do limite da função serverless</td><td>Alta</td><td>Raciocínio mínimo configurável (<code>thinkingLevel</code>); tempo caiu para cerca de 6 s.</td></tr>
@@ -357,10 +406,12 @@ ${NOTES}
 <tr><td>A sanitização removia tudo entre “&lt;” e “&gt;”, apagando trechos com desigualdades (ex.: “se a &lt; 0 … se a &gt; 0”); detectado na avaliação do modelo, quando um texto de 913 caracteres chegou ao Gemini com 642</td><td>Alta</td><td>Remoção restrita a blocos &lt;script&gt;/&lt;style&gt; e a tags com nomes de elementos HTML; teste de regressão com desigualdades. A rodada de avaliação foi refeita do zero depois da correção.</td></tr>
 <tr><td>A cota gratuita do modelo principal é de 20 requisições por dia; a primeira rodada de avaliação a esgotou e o site ficou sem IA</td><td>Crítica</td><td>Cadeia de modelos com troca automática e período de descanso por modelo (testes de unidade e verificação real em produção); a avaliação passou a usar o avaliador em outro modelo, salvar o progresso e parar sozinha ao atingir a cota diária, sendo concluída em dois dias.</td></tr>
 <tr><td>Falha da IA não explicava a causa provável</td><td>Média</td><td>Mensagens de cota, indisponibilidade e timeout passaram a explicar o plano gratuito do Google, no backend e no front-end.</td></tr>
+<tr><td>Abas de resultado cortadas na tela de 360 px</td><td>Baixa</td><td>Abas dividem a largura no celular; teste E2E CTU23b confere que cabem na tela.</td></tr>
+<tr><td>“Refazer só as erradas” aparecia mesmo com todas erradas (igual a refazer tudo)</td><td>Baixa</td><td>Botão exibido só quando parte das questões foi errada; detectado pelo E2E no celular.</td></tr>
 <tr><td>Mensagem de resposta incorreta do quiz terminava com “..”</td><td>Baixa</td><td>Pontuação final da alternativa removida antes de montar a frase.</td></tr>
 </tbody></table>
 
-<h3>4.5 Pendências e limitações</h3>
+<h3>4.6 Pendências e limitações</h3>
 <ul>
   <li><b>CTU26, usabilidade com estudantes:</b> a sessão com 5 a 8 estudantes do público-alvo ainda não foi realizada.</li>
   <li><b>Revisão humana do modelo:</b> fidelidade e qualidade foram medidas por um modelo revisor; falta a revisão humana por amostragem prevista no plano.</li>
@@ -374,13 +425,15 @@ ${NOTES}
 <ol>
   <li>Abra o endereço acima.</li>
   <li>Na aba <b>Colar texto</b>, cole o conteúdo que deseja estudar (de 200 a 20.000 caracteres). Para testar sem material próprio, use a lista <b>“Usar um texto de exemplo”</b>.<br>Ou, na aba <b>Enviar PDF</b>, escolha um PDF com texto selecionável de até 4 MB (PDFs digitalizados como imagem não são aceitos).</li>
-  <li>Clique em <b>Gerar material de estudo</b>. A geração costuma levar de 5 a 20 segundos.</li>
+  <li>Em <b>Como gerar</b>, escolha <b>Com IA (Gemini)</b> (padrão; resumo escrito e perguntas elaboradas) ou <b>Sem IA (instantâneo)</b> (frases mais importantes e perguntas de completar, sem depender da cota do Google).</li>
+  <li>Clique em <b>Gerar material de estudo</b>. Com IA, costuma levar de 5 a 20 segundos; sem IA, menos de 1 segundo. Se a IA estiver indisponível, o sistema entrega o material sem IA e avisa.</li>
   <li>Na aba <b>Resumo</b>, leia o resumo e, se quiser, use <b>Copiar resumo</b>.</li>
-  <li>Na aba <b>Flashcards</b>, clique no cartão para ver a resposta e use <b>Anterior</b>/<b>Próximo</b> (ou as setas do teclado).</li>
-  <li>Na aba <b>Quiz</b>, clique em uma alternativa por questão: o sistema mostra se você acertou, qual era a correta e por quê. Ao responder todas, aparece a pontuação final, com a opção de refazer.</li>
+  <li>Na aba <b>Flashcards</b>: em <b>Navegar</b>, clique no cartão para ver a resposta e use <b>Anterior</b>/<b>Próximo</b> (ou as setas). Em <b>Revisar</b>, veja a resposta e marque <b>Errei</b>, <b>Difícil</b> ou <b>Acertei</b>: os cartões errados voltam logo e os acertados duas vezes saem da fila. Em <b>Editar</b>, corrija, exclua ou adicione cartões.</li>
+  <li>Na aba <b>Quiz</b>: em <b>Prática</b>, cada resposta é corrigida na hora, com explicação. Em <b>Modo prova</b>, há cronômetro e a correção só aparece ao clicar em <b>Finalizar prova</b>. No fim, use <b>Refazer só as erradas</b> para treinar o que errou.</li>
+  <li>Seus estudos ficam em <b>Seus estudos recentes</b>, na tela inicial (só neste navegador), com o progresso da revisão e a melhor nota. Para reabrir, basta clicar; para remover, use <b>Excluir</b> ou <b>Apagar histórico</b>.</li>
   <li>Use <b>Exportar .md</b> para baixar resumo, flashcards, quiz e gabarito, e <b>Novo estudo</b> para começar com outro conteúdo.</li>
 </ol>
-<p><b>Limites e avisos:</b> até 10 gerações a cada 10 minutos por pessoa (IP). O sistema usa o plano gratuito da API do Google Gemini; se a IA estiver sobrecarregada, aparece uma mensagem explicando isso, e basta aguardar alguns minutos e tentar de novo. O conteúdo enviado não é armazenado.</p>
+<p><b>Limites e avisos:</b> até 10 gerações com IA a cada 10 minutos por pessoa (IP); o modo sem IA tem limite bem mais folgado. O sistema usa o plano gratuito da API do Google Gemini; se a IA estiver sobrecarregada, aparece uma mensagem explicando isso, e basta aguardar alguns minutos e tentar de novo. O conteúdo enviado não é armazenado.</p>
 <h3>Executar localmente</h3>
 <pre>git clone ${REPO}.git && cd estudaia
 npm install
