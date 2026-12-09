@@ -5,7 +5,7 @@ import { geminiResponseSchema } from './schema.js';
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 // Cliente mínimo da API REST do Gemini. A chave só é usada aqui, no servidor (RNF01, RF04).
-export function createGeminiClient({ apiKey, model, timeoutMs = 45000, fetchImpl = fetch }) {
+export function createGeminiClient({ apiKey, model, timeoutMs = 45000, thinkingLevel = 'minimal', fetchImpl = fetch }) {
   return {
     model,
     async generate(text) {
@@ -17,7 +17,8 @@ export function createGeminiClient({ apiKey, model, timeoutMs = 45000, fetchImpl
           temperature: 0.4,
           responseMimeType: 'application/json',
           responseSchema: geminiResponseSchema,
-          ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+          // raciocínio mínimo: a tarefa é de extração/reescrita e o tempo precisa caber no limite da função serverless
+          thinkingConfig: model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: thinkingLevel },
         },
       };
       const controller = new AbortController();

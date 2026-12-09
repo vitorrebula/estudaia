@@ -136,6 +136,7 @@ describe('Quiz interativo (RF09)', () => {
   });
 
   it('CTU12: resposta incorreta mostra a correta e não pontua', async () => {
+    // (alternativas terminadas em ponto não geram ".." na mensagem)
     const { user } = await openQuiz();
     await user.click(within(q(0)).getByRole('button', { name: /Mitocôndria/ }));
     expect(within(q(0)).getByText(/Resposta incorreta\. A correta é B\) Cloroplasto/)).toBeInTheDocument();

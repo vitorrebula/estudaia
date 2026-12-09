@@ -4,7 +4,7 @@ Assistente de estudos com IA: cole um texto ou envie um PDF e receba **resumo**,
 
 Projeto acadêmico — Planejamento de Testes de Software Baseado em IA · PUC Minas · 2026.
 
-**Acesso:** https://estudaia.vercel.app  <!-- atualizado após o deploy -->
+**Acesso:** https://estudaia-lilac.vercel.app
 
 ## Como usar
 
@@ -63,7 +63,7 @@ Os nomes dos testes trazem os IDs do Plano de Testes (CTI01–CTI25, CTU01–CTU
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `GEMINI_API_KEY` | — | Chave da API do Gemini (obrigatória) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Modelo usado |
+| `GEMINI_MODEL` | `gemini-3.6-flash` | Modelo usado |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | Origens aceitas no CORS, separadas por vírgula |
 | `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | `10` / `600000` | Limite de requisições por IP |
 | `AI_TIMEOUT_MS` | `45000` | Tempo máximo de espera pela IA |

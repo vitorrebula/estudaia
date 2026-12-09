@@ -20,6 +20,6 @@ describe('loadConfig', () => {
     const c = loadConfig({ GEMINI_API_KEY: 'k', ALLOWED_ORIGINS: 'https://a.app, https://b.app', RATE_LIMIT_MAX: 'abc' });
     expect(c.allowedOrigins).toEqual(['https://a.app', 'https://b.app']);
     expect(c.rateLimit.max).toBe(10);
-    expect(c.geminiModel).toBe('gemini-2.5-flash');
+    expect(c.geminiModel).toBe('gemini-3.6-flash');
   });
 });

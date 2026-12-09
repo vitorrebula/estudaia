@@ -16,7 +16,8 @@ function int(value, fallback) {
 export function loadConfig(env = process.env) {
   return {
     geminiApiKey: env.GEMINI_API_KEY || '',
-    geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    geminiModel: env.GEMINI_MODEL || 'gemini-3.6-flash',
+    thinkingLevel: env.GEMINI_THINKING_LEVEL || 'minimal',
     aiTimeoutMs: int(env.AI_TIMEOUT_MS, 45000),
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173')
       .split(',')

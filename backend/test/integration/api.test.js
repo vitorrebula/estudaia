@@ -159,6 +159,14 @@ describe('Endpoint /api/gerar com Gemini simulado', () => {
     expect(ok.headers['access-control-allow-origin']).not.toBe('*');
   });
 
+  it('CTI17b: requisição da mesma origem (front e API no mesmo domínio) é aceita', async () => {
+    const { app } = setup();
+    const res = await request(app).post('/api/gerar').set('Host', 'estudaia-x.vercel.app').set('Origin', 'https://estudaia-x.vercel.app').send({ texto: SAMPLE_TEXT });
+    expect(res.status).toBe(200);
+    const evil = await request(app).post('/api/gerar').set('Host', 'estudaia-x.vercel.app').set('Origin', 'https://estudaia-x.vercel.app.evil.com').send({ texto: SAMPLE_TEXT });
+    expect(evil.status).toBe(403);
+  });
+
   it('CTI19: conteúdo do usuário não aparece nos logs', async () => {
     const { post, logger } = setup(['inválido', '{}']);
     await post({ texto: SAMPLE_TEXT });

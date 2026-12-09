@@ -8,7 +8,7 @@ import { sanitizeText } from '../backend/src/validation/input.js';
 import { PROMPT_VERSION, itemCounts } from '../backend/src/ai/prompt.js';
 
 const KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 const JUDGE_MODEL = process.env.JUDGE_MODEL || MODEL;
 const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS || 6500); // respeita ~10 req/min da camada gratuita
 const CONSISTENCY_IDS = ['exatas-03', 'bio-02', 'hum-01', 'tec-01', 'tec-02'];

@@ -50,7 +50,7 @@ export default function Quiz({ questions }) {
                 </div>
                 {done && (
                   <p className={`feedback ${right ? 'ok' : 'bad'}`} role="status">
-                    {right ? 'Você acertou!' : `Resposta incorreta. A correta é ${LETTERS[q.indiceCorreto]}) ${q.alternativas[q.indiceCorreto]}.`}
+                    {right ? 'Você acertou!' : `Resposta incorreta. A correta é ${LETTERS[q.indiceCorreto]}) ${q.alternativas[q.indiceCorreto].replace(/[.!?]\s*$/, '')}.`}
                     {q.explicacao && <span className="explanation"> {q.explicacao}</span>}
                   </p>
                 )}

@@ -11,11 +11,21 @@ import { extractPdfText } from './pdf/extract.js';
 import { createGeminiClient } from './ai/gemini.js';
 import { createStudyService } from './services/studyService.js';
 
+// Mesma origem (front e API servidos pelo mesmo domínio, como na Vercel) não é requisição cross-origin.
+function isSameOrigin(origin, req) {
+  try {
+    const host = req.get('x-forwarded-host') || req.get('host');
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 // Monta a aplicação. Dependências injetáveis permitem testar com um "Gemini" simulado.
 export function createApp({ config = loadConfig(), aiClient, logger = defaultLogger, limits = LIMITS } = {}) {
   const ai =
     aiClient ||
-    createGeminiClient({ apiKey: config.geminiApiKey, model: config.geminiModel, timeoutMs: config.aiTimeoutMs });
+    createGeminiClient({ apiKey: config.geminiApiKey, model: config.geminiModel, timeoutMs: config.aiTimeoutMs, thinkingLevel: config.thinkingLevel });
   const service = createStudyService({ aiClient: ai, logger });
   const app = express();
 
@@ -34,7 +44,7 @@ export function createApp({ config = loadConfig(), aiClient, logger = defaultLog
   // CORS explícito: só a origem do front-end (RNF09). Origem desconhecida é recusada no servidor também.
   app.use((req, res, next) => {
     const origin = req.get('origin');
-    if (origin && !config.allowedOrigins.includes(origin)) {
+    if (origin && !config.allowedOrigins.includes(origin) && !isSameOrigin(origin, req)) {
       logger.warn('cors_bloqueado', { requestId: req.id, origin });
       return res.status(403).json({ erro: { codigo: 'ORIGEM_NAO_PERMITIDA', mensagem: 'Origem não permitida.', requestId: req.id } });
     }
