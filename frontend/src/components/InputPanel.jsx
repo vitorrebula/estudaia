@@ -13,6 +13,7 @@ export default function InputPanel({ onSubmit, loading }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
   const [error, setError] = useState(null);
+  const [engine, setEngine] = useState('ia');
   const fileInput = useRef(null);
 
   const len = text.trim().length;
@@ -24,7 +25,7 @@ export default function InputPanel({ onSubmit, loading }) {
     const problem = mode === 'texto' ? validateTextInput(text) : validatePdfFile(file);
     setError(problem);
     if (problem) return;
-    onSubmit(mode === 'texto' ? { kind: 'texto', texto: text } : { kind: 'pdf', file });
+    onSubmit(mode === 'texto' ? { kind: 'texto', texto: text, modo: engine } : { kind: 'pdf', file, modo: engine });
   }
 
   function pickFile(e) {
@@ -113,6 +114,18 @@ export default function InputPanel({ onSubmit, loading }) {
       {error && (
         <p className="field-error" role="alert">{error}</p>
       )}
+
+      <fieldset className="engine" disabled={loading}>
+        <legend>Como gerar</legend>
+        <label className={engine === 'ia' ? 'active' : ''}>
+          <input type="radio" name="engine" value="ia" checked={engine === 'ia'} onChange={() => setEngine('ia')} />
+          <span><strong>Com IA (Gemini)</strong><small>Resumo escrito e perguntas elaboradas. Leva alguns segundos.</small></span>
+        </label>
+        <label className={engine === 'local' ? 'active' : ''}>
+          <input type="radio" name="engine" value="local" checked={engine === 'local'} onChange={() => setEngine('local')} />
+          <span><strong>Sem IA (instantâneo)</strong><small>Frases mais importantes do texto e perguntas de completar. Não depende da cota do Google.</small></span>
+        </label>
+      </fieldset>
 
       <button type="submit" className="primary" disabled={loading}>
         {loading ? 'Gerando…' : 'Gerar material de estudo'}

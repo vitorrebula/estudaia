@@ -32,7 +32,7 @@ export function createApp({ config = loadConfig(), aiClient, logger = defaultLog
       ),
       { logger },
     );
-  const service = createStudyService({ aiClient: ai, logger });
+  const service = createStudyService({ aiClient: ai, logger, localFallback: config.localFallback });
   const app = express();
 
   app.disable('x-powered-by');
@@ -69,17 +69,28 @@ export function createApp({ config = loadConfig(), aiClient, logger = defaultLog
     handler: (req, res, next) => next(Errors.rateLimited(Math.ceil(config.rateLimit.windowMs / 60000))),
   });
 
+  // O modo sem IA não gasta cota, então tem um limite próprio e mais folgado (só contra abuso).
+  const localLimiter = rateLimit({
+    windowMs: config.rateLimit.windowMs,
+    limit: config.rateLimit.max * 6,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res, next) => next(Errors.rateLimited(Math.ceil(config.rateLimit.windowMs / 60000))),
+  });
+  const byMode = (req, res, next) => (req.body?.modo === 'local' ? localLimiter : limiter)(req, res, next);
+
   const upload = multer({
     storage: multer.memoryStorage(), // o PDF fica só em memória (RNF08)
     limits: { fileSize: limits.MAX_PDF_BYTES, files: 1, fields: 5 },
   });
 
   const respond = async (req, res, text) => {
-    const material = await service.generate(text, { clientKey: req.ip, requestId: req.id });
-    res.json({ ...material, meta: { requestId: req.id } });
+    const modo = req.body?.modo === 'local' ? 'local' : 'ia';
+    const out = modo === 'local' ? service.generateLocal(text) : await service.generate(text, { clientKey: req.ip, requestId: req.id });
+    res.json({ ...out, meta: { ...out.meta, requestId: req.id } });
   };
 
-  app.post('/api/gerar', limiter, express.json({ limit: '200kb' }), async (req, res, next) => {
+  app.post('/api/gerar', express.json({ limit: '200kb' }), byMode, async (req, res, next) => {
     try {
       if (!req.is('application/json')) throw Errors.invalidType();
       const text = validateText(req.body?.texto, limits);
@@ -91,8 +102,8 @@ export function createApp({ config = loadConfig(), aiClient, logger = defaultLog
 
   app.post(
     '/api/gerar/pdf',
-    limiter,
     (req, res, next) => upload.single('arquivo')(req, res, (err) => next(err)),
+    byMode,
     async (req, res, next) => {
       try {
         if (!req.file) throw Errors.emptyText();

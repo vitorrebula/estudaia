@@ -48,16 +48,18 @@ async function call(path, init) {
   return body;
 }
 
-export function generateFromText(texto) {
+// modo: 'ia' (Gemini, com reserva automática sem IA) ou 'local' (algoritmo sem IA, instantâneo)
+export function generateFromText(texto, modo = 'ia') {
   return call('/api/gerar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ texto }),
+    body: JSON.stringify({ texto, modo }),
   });
 }
 
-export function generateFromPdf(file) {
+export function generateFromPdf(file, modo = 'ia') {
   const form = new FormData();
+  form.append('modo', modo); // antes do arquivo, para o backend já saber o modo ao aplicar o limite
   form.append('arquivo', file);
   return call('/api/gerar/pdf', { method: 'POST', body: form });
 }

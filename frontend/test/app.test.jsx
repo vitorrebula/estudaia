@@ -32,7 +32,7 @@ describe('Fluxos de uso', () => {
   it('CTU01: colar texto, gerar e ver resultados', async () => {
     const { api, user } = setup();
     await generate(user);
-    expect(api.generateFromText).toHaveBeenCalledWith(LONG_TEXT);
+    expect(api.generateFromText).toHaveBeenCalledWith(LONG_TEXT, 'ia');
     expect(screen.getByText('Ocorre nos cloroplastos.')).toBeInTheDocument();
   });
 
@@ -44,7 +44,7 @@ describe('Fluxos de uso', () => {
     expect(screen.getByText('apostila.pdf')).toBeInTheDocument();
     await user.click(submitBtn());
     await screen.findByRole('tab', { name: /flashcards/i });
-    expect(api.generateFromPdf).toHaveBeenCalledWith(file);
+    expect(api.generateFromPdf).toHaveBeenCalledWith(file, 'ia');
   });
 
   it('CTU03: texto vazio bloqueado no front-end com mensagem', async () => {
@@ -284,7 +284,7 @@ describe('Extras', () => {
     await user.paste(special);
     await user.click(submitBtn());
     await screen.findByRole('tab', { name: /resumo/i });
-    expect(api.generateFromText).toHaveBeenCalledWith(special);
+    expect(api.generateFromText).toHaveBeenCalledWith(special, 'ia');
   });
 
   it('RF19: texto de exemplo preenche o campo', async () => {

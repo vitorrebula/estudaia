@@ -49,6 +49,12 @@ export const Errors = {
     new AppError('IA_RESPOSTA_INVALIDA', 502, 'A IA devolveu uma resposta fora do formato esperado. Tente novamente.', internal),
   aiNotConfigured: () =>
     new AppError('IA_NAO_CONFIGURADA', 503, 'O serviço de IA não está configurado no servidor. Avise o responsável pelo sistema.'),
+  localInsufficient: () =>
+    new AppError(
+      'SEM_IA_INSUFICIENTE',
+      422,
+      'O modo sem IA não encontrou frases suficientes neste texto para montar o material. Envie um texto mais longo, com frases completas, ou tente gerar com IA.',
+    ),
   rateLimited: (minutes) =>
     new AppError('LIMITE_REQUISICOES', 429, `Você atingiu o limite de gerações. Aguarde cerca de ${minutes} minuto(s) e tente novamente.`),
   notFound: () => new AppError('NAO_ENCONTRADO', 404, 'Recurso não encontrado.'),

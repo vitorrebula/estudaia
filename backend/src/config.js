@@ -24,6 +24,7 @@ export function loadConfig(env = process.env) {
       .filter(Boolean),
     thinkingLevel: env.GEMINI_THINKING_LEVEL || 'minimal',
     aiTimeoutMs: int(env.AI_TIMEOUT_MS, 45000),
+    localFallback: env.LOCAL_FALLBACK !== '0', // usa o modo sem IA quando a IA falha
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173')
       .split(',')
       .map((s) => s.trim())

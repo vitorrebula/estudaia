@@ -11,7 +11,7 @@ const SECRET = 'AIzaSy-SEGREDO-DE-TESTE-000';
 function setup(responses = [validMaterial()], env = {}) {
   const ai = fakeAi(...responses);
   const logger = silentLogger();
-  const config = loadConfig({ GEMINI_API_KEY: SECRET, ALLOWED_ORIGINS: ORIGIN, RATE_LIMIT_MAX: '50', ...env });
+  const config = loadConfig({ GEMINI_API_KEY: SECRET, ALLOWED_ORIGINS: ORIGIN, RATE_LIMIT_MAX: '50', LOCAL_FALLBACK: '0', ...env });
   const app = createApp({ config, aiClient: ai, logger });
   const post = (body) => request(app).post('/api/gerar').set('Origin', ORIGIN).send(body);
   return { app, ai, logger, post };
@@ -190,6 +190,51 @@ describe('Endpoint /api/gerar com Gemini simulado', () => {
   it('rota de API inexistente devolve 404 tratado', async () => {
     const { app } = setup();
     expectFriendlyError(await request(app).get('/api/nada'), 404, 'NAO_ENCONTRADO');
+  });
+});
+
+describe('Modo sem IA', () => {
+  it('SEM-IA-01: modo escolhido pelo usuário não chama a IA e devolve material válido', async () => {
+    const { post, ai } = setup();
+    const res = await post({ texto: SAMPLE_TEXT, modo: 'local' });
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toMatchObject({ origem: 'local', motivo: 'escolha' });
+    expect(res.body.flashcards.length).toBeGreaterThanOrEqual(3);
+    expect(res.body.quiz.length).toBeGreaterThanOrEqual(3);
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['cota esgotada', Errors.aiQuota(), 'IA_LIMITE'],
+    ['IA indisponível', Errors.aiUnavailable('x'), 'IA_INDISPONIVEL'],
+    ['timeout', Errors.aiTimeout(), 'IA_TEMPO_ESGOTADO'],
+    ['formato inválido duas vezes', 'lixo', 'IA_RESPOSTA_INVALIDA'],
+  ])('SEM-IA-02: %s → reserva automática no modo sem IA, com o motivo', async (_, failure, motivo) => {
+    const { post } = setup([failure], { LOCAL_FALLBACK: '1' });
+    const res = await post({ texto: SAMPLE_TEXT });
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toMatchObject({ origem: 'local', motivo });
+  });
+
+  it('SEM-IA-03: texto sem frases suficientes no modo sem IA dá erro claro', async () => {
+    const { post } = setup();
+    expectFriendlyError(await post({ texto: 'palavra '.repeat(40), modo: 'local' }), 422, 'SEM_IA_INSUFICIENTE');
+  });
+
+  it('SEM-IA-04: modo sem IA tem limite próprio, separado da cota de IA', async () => {
+    const { post } = setup([validMaterial()], { RATE_LIMIT_MAX: '1', RATE_LIMIT_WINDOW_MS: '60000' });
+    expect((await post({ texto: SAMPLE_TEXT })).status).toBe(200); // gasta o limite de IA
+    expect((await post({ texto: SAMPLE_TEXT + ' x' })).status).toBe(429);
+    for (let i = 0; i < 6; i++) expect((await post({ texto: SAMPLE_TEXT, modo: 'local' })).status).toBe(200);
+    expect((await post({ texto: SAMPLE_TEXT, modo: 'local' })).status).toBe(429);
+  });
+
+  it('SEM-IA-05: PDF no modo sem IA', async () => {
+    const { app, ai } = setup();
+    const res = await request(app).post('/api/gerar/pdf').set('Origin', ORIGIN).field('modo', 'local').attach('arquivo', await makeTextPdf(), { filename: 'a.pdf', contentType: 'application/pdf' });
+    expect(res.status).toBe(200);
+    expect(res.body.meta.origem).toBe('local');
+    expect(ai.calls).toHaveLength(0);
   });
 });
 
