@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b665d"/></marker>
+    <style>
+      .box{fill:#fffdf8;stroke:#2f5d50;stroke-width:1.6;rx:12}
+      .ai{fill:#e3ece8;stroke:#2f5d50;stroke-width:1.6}
+      .ext{fill:#f6f3ec;stroke:#b9b1a3;stroke-width:1.4;stroke-dasharray:5 4}
+      .t{font-size:14px;font-weight:600;fill:#1f1d1a}
+      .s{font-size:11.5px;fill:#5b574f}
+      .l{font-size:11px;fill:#6b665d;font-style:italic}
+      .zone{fill:none;stroke:#cfc8bb;stroke-width:1.2;stroke-dasharray:3 4}
+      .zl{font-size:11px;fill:#8a8478;letter-spacing:.06em}
+      .n{fill:#2f5d50}.nt{fill:#fff;font-size:11px;font-weight:700}
+    </style>
+  </defs>
+  <rect class="zone" x="190" y="20" width="560" height="430" rx="16"/>
+  <text class="zl" x="205" y="40">VERCEL (PLANO GRATUITO)</text>
+
+  <!-- usuário -->
+  <rect class="box" x="20" y="90" width="140" height="80" rx="12"/>
+  <circle class="n" cx="38" cy="106" r="10"/><text class="nt" x="38" y="110" text-anchor="middle">1</text>
+  <text class="t" x="90" y="128" text-anchor="middle">Usuário</text>
+  <text class="s" x="90" y="146" text-anchor="middle">navegador / celular</text>
+
+  <!-- front -->
+  <rect class="box" x="215" y="70" width="220" height="120" rx="12"/>
+  <circle class="n" cx="233" cy="86" r="10"/><text class="nt" x="233" y="90" text-anchor="middle">2</text>
+  <text class="t" x="325" y="100" text-anchor="middle">Front-end React (SPA)</text>
+  <text class="s" x="325" y="122" text-anchor="middle">validação de entrada · carregamento</text>
+  <text class="s" x="325" y="139" text-anchor="middle">abas: resumo · flashcards · quiz</text>
+  <text class="s" x="325" y="156" text-anchor="middle">textos de exemplo (arquivo estático)</text>
+  <text class="s" x="325" y="173" text-anchor="middle">copiar · exportar .md</text>
+
+  <!-- backend -->
+  <rect class="box" x="490" y="70" width="240" height="190" rx="12"/>
+  <circle class="n" cx="508" cy="86" r="10"/><text class="nt" x="508" y="90" text-anchor="middle">3</text>
+  <text class="t" x="610" y="100" text-anchor="middle">Backend Node/Express</text>
+  <text class="s" x="610" y="116" text-anchor="middle">(função serverless /api)</text>
+  <text class="s" x="610" y="140" text-anchor="middle">CORS explícito · limite por IP</text>
+  <text class="s" x="610" y="157" text-anchor="middle">validação e sanitização</text>
+  <text class="s" x="610" y="174" text-anchor="middle">extração de texto do PDF (unpdf)</text>
+  <text class="s" x="610" y="191" text-anchor="middle">montagem do prompt estruturado</text>
+  <text class="s" x="610" y="208" text-anchor="middle">chave da API só em variável de ambiente</text>
+  <text class="s" x="610" y="225" text-anchor="middle">log de erros sem conteúdo do usuário</text>
+
+  <!-- validação -->
+  <rect class="box" x="490" y="300" width="240" height="110" rx="12"/>
+  <circle class="n" cx="508" cy="316" r="10"/><text class="nt" x="508" y="320" text-anchor="middle">5</text>
+  <text class="t" x="610" y="330" text-anchor="middle">Validação da resposta</text>
+  <text class="s" x="610" y="352" text-anchor="middle">extração do JSON · esquema (zod)</text>
+  <text class="s" x="610" y="369" text-anchor="middle">nova tentativa automática (1x)</text>
+  <text class="s" x="610" y="386" text-anchor="middle">embaralha alternativas · erro tratado</text>
+
+  <!-- gemini -->
+  <rect class="ai" x="800" y="150" width="165" height="110" rx="12"/>
+  <circle class="n" cx="818" cy="166" r="10"/><text class="nt" x="818" y="170" text-anchor="middle">4</text>
+  <text class="t" x="882" y="190" text-anchor="middle">API Gemini</text>
+  <text class="t" x="882" y="207" text-anchor="middle">3.6 Flash</text>
+  <text class="s" x="882" y="227" text-anchor="middle">JSON mode + esquema</text>
+  <text class="s" x="882" y="243" text-anchor="middle">camada gratuita</text>
+
+  <!-- front exibe -->
+  <rect class="box" x="215" y="300" width="220" height="110" rx="12"/>
+  <circle class="n" cx="233" cy="316" r="10"/><text class="nt" x="233" y="320" text-anchor="middle">6</text>
+  <text class="t" x="325" y="345" text-anchor="middle">Front-end exibe</text>
+  <text class="s" x="325" y="365" text-anchor="middle">resumo, flashcards e quiz interativo</text>
+  <text class="s" x="325" y="382" text-anchor="middle">ou mensagem de erro clara</text>
+
+  <!-- setas -->
+  <line x1="160" y1="130" x2="213" y2="130" stroke="#6b665d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="l" x="163" y="122">texto/PDF</text>
+  <line x1="435" y1="130" x2="488" y2="130" stroke="#6b665d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="l" x="440" y="122">POST /api</text>
+  <path d="M730 180 L798 190" stroke="#6b665d" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <text class="l" x="735" y="172">prompt</text>
+  <path d="M882 260 L882 355 L732 355" stroke="#6b665d" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <text class="l" x="800" y="347">resposta JSON</text>
+  <line x1="490" y1="355" x2="437" y2="355" stroke="#6b665d" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="l" x="440" y="347">JSON validado</text>
+  <path d="M215 355 L90 355 L90 172" stroke="#6b665d" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <text class="l" x="100" y="347">resultado</text>
+</svg>

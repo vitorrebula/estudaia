@@ -10,7 +10,7 @@ import { PROMPT_VERSION, itemCounts } from '../backend/src/ai/prompt.js';
 const KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 const JUDGE_MODEL = process.env.JUDGE_MODEL || MODEL;
-const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS || 6500); // respeita ~10 req/min da camada gratuita
+const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS || 8000); // respeita ~10 req/min da camada gratuita
 const CONSISTENCY_IDS = ['exatas-03', 'bio-02', 'hum-01', 'tec-01', 'tec-02'];
 if (!KEY) { console.error('Defina GEMINI_API_KEY em backend/.env'); process.exit(1); }
 
@@ -93,7 +93,7 @@ ${JSON.stringify(material, null, 1)}`;
   const res = await withQuotaRetry(() => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${JUDGE_MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: JUDGE_SCHEMA } }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: JUDGE_SCHEMA, thinkingConfig: { thinkingLevel: 'low' } } }),
   }).then(async (r) => { if (r.status === 429) throw Object.assign(new Error('429'), { code: 'IA_LIMITE' }); if (r.status >= 500) throw Object.assign(new Error(String(r.status)), { code: 'IA_INDISPONIVEL' }); return r.json(); }));
   await sleep(PAUSE_MS);
   return JSON.parse(res.candidates[0].content.parts.map((p) => p.text).join(''));

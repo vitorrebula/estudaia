@@ -1,6 +1,12 @@
 import { LIMITS } from '../config.js';
 import { Errors } from '../errors.js';
 
+// Só nomes de elementos HTML reais são removidos, para não apagar desigualdades como "a < 0" ou "x<y e y>z".
+const HTML_TAGS =
+  'a|abbr|article|aside|audio|b|base|blockquote|body|br|button|canvas|caption|code|col|div|em|embed|figure|font|footer|form|frame|h[1-6]|head|header|hr|html|i|iframe|img|input|label|li|link|main|meta|nav|object|ol|option|p|pre|section|select|small|source|span|strong|sub|sup|svg|table|tbody|td|textarea|tfoot|th|thead|title|tr|u|ul|video';
+const TAG_RE = new RegExp(`</?(?:${HTML_TAGS})(?:\\s[^<>]*)?/?>`, 'gi');
+const BLOCK_RE = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
 // Remove caracteres de controle (exceto quebra de linha e tab), normaliza Unicode
 // e espaços excessivos. É o mesmo pré-processamento usado no dataset de avaliação (RNF03).
 export function sanitizeText(raw) {
@@ -8,7 +14,8 @@ export function sanitizeText(raw) {
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F​-‍﻿]/g, '')
-    .replace(/<[^>]*>/g, ' ') // remove marcação HTML/script colada
+    .replace(BLOCK_RE, ' ') // remove blocos <script>/<style> com o conteúdo
+    .replace(TAG_RE, ' ') // remove tags HTML coladas, preservando o texto entre elas
     .replace(/[ \t]+/g, ' ')
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')

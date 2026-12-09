@@ -1,5 +1,5 @@
 // Prompt estruturado enviado ao Gemini. Versão registrada em cada rodada de avaliação.
-export const PROMPT_VERSION = 'v3';
+export const PROMPT_VERSION = 'v1';
 
 export const SYSTEM_INSTRUCTION = `Você é o EstudaIA, um assistente que transforma material de estudo em recursos de revisão para estudantes brasileiros.
 
